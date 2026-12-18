@@ -1,0 +1,220 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Cyber Survivors · GamingHero</title>
+<link rel="stylesheet" href="arcade.css">
+<style>
+.popw{position:fixed;z-index:9;width:min(300px,80vw);background:#f2f4f8;color:#111;border:2px solid #888;box-shadow:0 10px 30px rgba(0,0,0,.6);font-family:Arial,sans-serif;animation:bi .2s}
+.popw .tb{background:linear-gradient(90deg,#c4102e,#ff5a3c);color:#fff;font-weight:700;font-size:13px;padding:6px 8px;display:flex;justify-content:space-between;align-items:center}
+.popw .tb button{background:#fff;color:#c4102e;width:30px;height:26px;font-weight:900;font-size:16px;border-radius:3px}
+.popw .bd{padding:14px;font-size:16px;font-weight:700;text-align:center}
+.popw .bd span{display:block;margin-top:8px;padding:8px;background:#1fae3a;color:#fff;border-radius:4px}
+.vig{position:fixed;inset:0;z-index:4;pointer-events:none;box-shadow:inset 0 0 120px rgba(255,0,40,.0);transition:box-shadow .2s}
+.vig.on{box-shadow:inset 0 0 160px rgba(255,0,40,.65)}
+</style></head><body>
+<div class="hpbar" style="display:none"><i id="hp" style="width:100%"></i></div><div class="xpbar" style="display:none"><i id="xp"></i></div><div class="vig" id="vig"></div>
+<script src="bgmap.js"></script><script src="../briefs.js"></script><script src="arcade.js"></script>
+<script>
+(function(){
+const A=AR,{rnd,ri,pick,clamp}=A;
+/* ================= DATA ================= */
+const STAGES=[
+ {name:'Password Fortress',ic:'🔓',intro:'Guessers try easy passwords like 123456. Brute Bots try millions of combinations. Survive their attack!',goal:'Survive 75 seconds',tip:'Keep moving in circles so enemies bunch up behind you, and grab blue gems to level up.',dur:75,en:['guess','bot'],
+  learn:['Long passphrases (4+ random words) beat guessing and brute force.','Never use 123456, password or your name.']},
+ {name:'Code Guard',ic:'📲',intro:'Code Thieves dash at you to steal your login code. Your 2-Step Shield blocks a hit every few seconds. Pick it when you level up!',goal:'Survive 80 seconds',tip:'Code Thieves charge in straight lines. Side-step them at the last moment.',dur:80,en:['guess','bot','thief'],gift:'shield',
+  learn:['2-step login adds a second lock: a code only your phone gets.','Never share a login code, not even with "the bank".']},
+ {name:'Phish Swipe',ic:'🎁',intro:'Watch out for FREE gift boxes on the ground. They are phishing bait. Grabbing one releases a swarm! Only collect the blue gems.',goal:'Survive 85 seconds without taking the bait',tip:'Steer around the 🎁 FREE boxes. Real rewards never say FREE in big letters.',dur:85,en:['guess','bot','thief','phish'],bait:true,
+  learn:['"Free prize" messages are bait to make you click without thinking.','If it is too good to be true, it is a trap.']},
+ {name:'Chat Trap',ic:'☎️',intro:'Scam Callers keep their distance and fire "Send OTP!" messages at you. Hunt them down and dodge their bullets. A Botnet King arrives at the end!',goal:'Survive 90 seconds and beat the Botnet King',tip:'Ranged enemies stay back. Charge at them, because your shots auto-aim.',dur:90,en:['guess','bot','thief','caller'],boss:'king',bait:true,
+  learn:['Scammers use pressure: "urgent", "your account will be blocked".','Real companies never ask for your PIN or OTP.']},
+ {name:'Data Runner',ic:'🪟',intro:'Fake pop-ups fly at you. If one hits, it sticks on your screen! Tap the ✖ to close it, and NEVER tap the green button.',goal:'Survive 85 seconds',tip:'Shoot pop-ups before they reach you. If one sticks, close it with ✖ only.',dur:85,en:['guess','bot','popup','caller'],bait:true,
+  learn:['"Your phone has a virus!" pop-ups are fake. Just close them.','Always close pop-ups with ✖. Never tap their buttons.']},
+ {name:'Malware Outbreak',ic:'🐛',intro:'Worms copy themselves. Every worm you destroy splits into two smaller ones. Area attacks like Encryption Pulse are great here!',goal:'Survive 90 seconds',tip:'Pick Firewall Ring and Encryption Pulse. They clean up small worms fast.',dur:90,en:['worm','bot','thief','popup'],bait:true,
+  learn:['Worms spread by copying themselves to other devices.','Never open unknown files, and keep your device updated.']},
+ {name:'Permission Patrol',ic:'👁️',intro:'Spyware hides! It is almost invisible until it gets close. Keep your eyes open and keep moving.',goal:'Survive 90 seconds',tip:'Watch for faint shimmering shapes. Spyware only shows itself up close.',dur:90,en:['spy','worm','caller','bot'],bait:true,
+  learn:['Spyware hides on phones through apps with too many permissions.','Only allow permissions an app really needs.']},
+ {name:'Overshare',ic:'💀',intro:'The final boss: RANSOMWARE. It locks itself in a shield and calls in every threat you have met. Survive and destroy it!',goal:'Survive 100 seconds and defeat Ransomware',tip:'When Ransomware is shielded 🔒, dodge. Attack when the shield drops. Cloud Backup gives you a second life!',dur:100,en:['guess','bot','thief','caller','spy','worm','popup'],boss:'ransom',bait:true,
+  learn:['Ransomware locks your files and demands money.','Backups and updates are your best defence. Never pay criminals.']}];
+const EN={
+ guess:{n:'Guesser',ic:'🔓',c:'#ff8a2b',r:13,hp:10,sp:95,dmg:8,xp:1},
+ bot:{n:'Brute Bot',ic:'🤖',c:'#ff3b5c',r:19,hp:32,sp:58,dmg:14,xp:3},
+ thief:{n:'Code Thief',ic:'📲',c:'#ffd24a',r:14,hp:16,sp:70,dmg:12,xp:2,dash:true},
+ phish:{n:'Phisher',ic:'🎣',c:'#2ec8ff',r:15,hp:16,sp:80,dmg:10,xp:2},
+ caller:{n:'Scam Caller',ic:'☎️',c:'#a04dff',r:16,hp:24,sp:60,dmg:10,xp:3,ranged:true},
+ popup:{n:'Pop-up',ic:'🪟',c:'#ff5a3c',r:18,hp:18,sp:85,dmg:4,xp:2,popup:true},
+ worm:{n:'Worm',ic:'🐛',c:'#2be58f',r:18,hp:26,sp:62,dmg:12,xp:2,split:'wormlet'},
+ wormlet:{n:'Wormlet',ic:'🐛',c:'#7affc9',r:11,hp:7,sp:100,dmg:6,xp:1},
+ spy:{n:'Spyware',ic:'👁️',c:'#c9b6ff',r:15,hp:22,sp:85,dmg:12,xp:3,stealth:true},
+ king:{n:'Botnet King',ic:'👑',c:'#ff3b5c',r:44,hp:900,sp:40,dmg:25,xp:40,boss:true},
+ ransom:{n:'RANSOMWARE',ic:'💀',c:'#ff2b4a',r:54,hp:2600,sp:36,dmg:30,xp:80,boss:true}};
+const UPS=[
+ {id:'dmg',n:'Antivirus Blaster',ic:'🛡️',max:5,d:'+30% damage',why:'Up-to-date antivirus catches more malware.'},
+ {id:'rate',n:'Auto-Scan',ic:'⚡',max:5,d:'Shoot 18% faster',why:'Regular scans catch threats early.'},
+ {id:'multi',n:'Multi-Scan',ic:'🔱',max:4,d:'+1 shot each volley',why:'Scanning everything at once leaves no gaps.'},
+ {id:'pierce',n:'Spam Filter',ic:'🧹',max:3,d:'Shots pierce +1 enemy',why:'Filters stop junk before it reaches you.'},
+ {id:'orb',n:'Firewall Ring',ic:'🔥',max:5,d:'+1 orbiting firewall',why:'A firewall blocks bad traffic around your device.'},
+ {id:'nova',n:'Encryption Pulse',ic:'💠',max:5,d:'Blast all nearby threats every few seconds',why:'Encryption scrambles data so attackers cannot read it.'},
+ {id:'shield',n:'2-Step Shield',ic:'📲',max:4,d:'Block a hit every few seconds',why:'2-step login blocks attackers even if they know your password.'},
+ {id:'zap',n:'Threat Intel',ic:'🌩️',max:5,d:'Lightning chains between enemies',why:'Sharing threat info stops attacks across many devices.'},
+ {id:'magnet',n:'Password Manager',ic:'🧲',max:3,d:'+60% pickup range',why:'A manager fills strong passwords for you, everywhere.'},
+ {id:'speed',n:'VPN Boots',ic:'👟',max:3,d:'+12% move speed',why:'A VPN keeps you safe on public Wi-Fi.'},
+ {id:'hp',n:'Security Patch',ic:'🩹',max:5,d:'+25 max HP and heal',why:'Updates patch the holes hackers use.'},
+ {id:'backup',n:'Cloud Backup',ic:'☁️',max:1,d:'Come back to life once',why:'Backups save your files from ransomware.'}];
+const SHOP=[{id:'hp',n:'Strong Firewall',ic:'❤️',d:'+15 starting HP per level',cost:[80,160,300,500,800]},{id:'dmg',n:'Sharp Scanner',ic:'🛡️',d:'+10% damage per level',cost:[100,200,350,600,900]},
+ {id:'mag',n:'Gem Magnet',ic:'🧲',d:'+15% pickup range per level',cost:[60,140,260]},{id:'xp',n:'Fast Learner',ic:'📘',d:'+10% XP per level',cost:[120,250,450]},{id:'rev',n:'Spare Backup',ic:'☁️',d:'Start every run with one revive',cost:[1500]}];
+const FACTS=['A long passphrase like "mango-river-cloud-tiger" is stronger than "P@ss1".','Turn on 2-step login on every important account.','Never tap "Your phone has a virus" pop-ups.','Keep apps and your phone updated.','Back up your photos and files regularly.','Never share your OTP, PIN or password with anyone.'];
+
+/* ================= SPRITES ================= */
+const SPR={};function sprite(id,e){const r=e.r,s=Math.ceil(r*2+24),c=document.createElement('canvas');c.width=c.height=s*2;const x=c.getContext('2d');x.scale(2,2);
+ const gr=x.createRadialGradient(s/2,s/2,2,s/2,s/2,r+10);gr.addColorStop(0,e.c);gr.addColorStop(.6,e.c+'aa');gr.addColorStop(1,e.c+'00');x.fillStyle=gr;x.beginPath();x.arc(s/2,s/2,r+10,0,7);x.fill();
+ x.fillStyle='#0a0f22';x.beginPath();x.arc(s/2,s/2,r,0,7);x.fill();x.strokeStyle=e.c;x.lineWidth=3;x.stroke();
+ x.font=`${Math.round(r*1.15)}px serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(e.ic,s/2,s/2+1);SPR[id]={c,s};}
+for(const k in EN)sprite(k,EN[k]);
+/* ================= STATE ================= */
+let P,ens,shots,ebul,gems,orbsA,T,stageI,endless,kills,coinsGot,lvl,xp,xpNeed,spawnT,boss,bossSpawned,novaT,zapT,zaps,lastPop,popsOpen,S,camX,camY,over;
+function lv(id){return P.ups[id]||0;}
+A.useStick=true;
+function start(si,mode){stageI=si;endless=mode==='endless';const st=endless?null:STAGES[si];S=Math.min(A.W,A.H)/720+.35;
+ P={x:0,y:0,hp:100+15*A.up('hp'),max:100+15*A.up('hp'),sp:190,inv:0,ups:{},cd:0,face:1,shieldT:0,shieldOn:false,rev:A.up('rev')>0?1:0,t:0};
+ P.hp=P.max;ens=[];shots=[];ebul=[];gems=[];zaps=[];T=0;kills=0;coinsGot=0;lvl=1;xp=0;xpNeed=6;spawnT=0;boss=null;bossSpawned=false;novaT=0;zapT=0;lastPop=0;over=false;camX=camY=0;
+ document.querySelectorAll('.popw').forEach(p=>p.remove());popsOpen=0;
+ if(st&&st.gift)P.ups[st.gift]=1;
+ if(st){const pre=['multi','orb','rate','dmg','nova','zap','pierce'].slice(0,si);pre.forEach(u=>P.ups[u]=(P.ups[u]||0)+1);lvl=1+pre.length;xpNeed=Math.round(6+lvl*4.5+lvl*lvl*.35);if(pre.length)setTimeout(()=>A.toastTip('⚡ Starting powers: <b>'+pre.map(u=>UPS.find(x=>x.id===u).n).join(', ')+'</b>'),1800);}
+ A.hud(`<div class="pill" id="hT"></div><div class="pill">💀 <b id="hK">0</b></div><div class="pill">LV <b id="hL">1</b></div><div class="pill">🪙 <b id="hC">0</b></div>`);
+ if(st&&st.bait)for(let i=0;i<4;i++)dropBait();
+ for(let i=0;i<8;i++)spawn(pick(pool()));A.$('hp').parentNode.style.display='';A.$('xp').parentNode.style.display='';
+ A.banner(endless?'ENDLESS':'STAGE '+(si+1),endless?'SURVIVE AS LONG AS YOU CAN':st.name.toUpperCase());ui();}
+function ui(){const st=endless?null:STAGES[stageI];A.$('hT').textContent=endless?'⏱ '+fmt(T):'⏱ '+fmt(Math.max(0,st.dur-T));A.$('hK').textContent=kills;A.$('hL').textContent=lvl;A.$('hC').textContent=coinsGot;
+ A.$('hp').style.width=clamp(P.hp/P.max*100,0,100)+'%';A.$('xp').style.width=(xp/xpNeed*100)+'%';}
+const fmt=s=>{s=Math.ceil(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
+function pool(){if(!endless)return STAGES[stageI].en;const all=['guess','bot','thief','phish','caller','popup','worm','spy'];return all.slice(0,Math.min(all.length,2+Math.floor(T/25)));}
+function spawn(id,x,y){const e=EN[id],k=endless?1+T/100:1+stageI*.05+T/400;
+ if(x==null){const a=Math.random()*6.283,d=Math.hypot(A.W,A.H)/2+60;x=P.x+Math.cos(a)*d;y=P.y+Math.sin(a)*d;}
+ const o={id,e,x,y,hp:e.hp*k*(e.boss?1:1),max:e.hp*k,r:e.r*S,sp:e.sp*S,vx:0,vy:0,cd:rnd(1,2.5),hit:0,dashT:0};ens.push(o);return o;}
+function dropBait(){const a=Math.random()*6.283,d=rnd(180,520)*S;gems.push({x:P.x+Math.cos(a)*d,y:P.y+Math.sin(a)*d,v:0,bait:true,t:0});}
+function gainXP(v){xp+=v*(1+.1*A.up('xp'));if(xp>=xpNeed){xp-=xpNeed;lvl++;xpNeed=Math.round(6+lvl*4.5+lvl*lvl*.35);A.sfx('level');levelUp();}}
+function levelUp(){A.setPaused(true);const opts=UPS.filter(u=>lv(u.id)<u.max).sort(()=>Math.random()-.5).slice(0,3);if(!opts.length){A.setPaused(false);return;}
+ const s=A.screen(`<div class="k">LEVEL ${lvl}!</div><div class="logo" style="font-size:30px">CHOOSE A POWER</div><div class="cards">${opts.map(u=>`<button class="card" data-u="${u.id}"><div class="ic">${u.ic}</div><b>${u.n}</b><div class="lv">${lv(u.id)?'LV '+lv(u.id)+' → '+(lv(u.id)+1):'NEW'}</div><p>${u.d}</p><em>${u.why}</em></button>`).join('')}</div>`);
+ s.querySelectorAll('.card').forEach(b=>b.onclick=()=>{const id=b.dataset.u;P.ups[id]=(P.ups[id]||0)+1;A.sfx('power');if(id==='hp'){P.max+=25;P.hp=Math.min(P.max,P.hp+40);}if(id==='backup')P.rev++;A.closeScreen();A.setPaused(false);A.ring(A.W/2,A.H/2,'#ffd24a',160);ui();});}
+function hurt(d,src){if(P.inv>0||over)return;
+ if(lv('shield')&&P.shieldOn){P.shieldOn=false;P.shieldT=0;A.sfx('upgrade');A.ring(A.W/2,A.H/2,'#2ec8ff',90);A.ftext(A.W/2,A.H/2-70,'BLOCKED!','#2ec8ff',18);P.inv=.4;return;}
+ P.hp-=d;P.inv=.7;A.sfx('hurt');A.shake(10);A.hitstop(60);const v=A.$('vig');v.classList.add('on');setTimeout(()=>v.classList.remove('on'),220);
+ if(P.hp<=0){if(P.rev>0){P.rev--;P.hp=P.max*.6;P.inv=2.5;A.banner('BACKUP RESTORED','CLOUD BACKUP');A.sfx('power');for(const e of ens)if(!e.e.boss&&dist(e)<300*S)e.hp=0;return;}
+  finish(false);} ui();}
+const dist=e=>Math.hypot(e.x-P.x,e.y-P.y);
+function popWindow(){if(popsOpen>=3)return;popsOpen++;const w=A.el('div','popw',`<div class="tb">⚠️ SYSTEM ALERT<button>✖</button></div><div class="bd">${pick(['YOUR PHONE HAS 5 VIRUSES!','YOU WON AN iPHONE 16!','CLICK TO SPEED UP 300%!'])}<span>${pick(['CLEAN NOW','CLAIM PRIZE','INSTALL NOW'])}</span></div>`);
+ w.style.left=rnd(10,Math.max(12,A.W-320))+'px';w.style.top=rnd(80,Math.max(90,A.H-220))+'px';document.body.appendChild(w);
+ w.querySelector('.tb button').onclick=e=>{e.stopPropagation();w.remove();popsOpen--;A.sfx('pick');A.ftext(A.W/2,A.H/2-60,'CLOSED SAFELY ✔','#2be58f',16);};
+ w.querySelector('.bd span').onclick=e=>{e.stopPropagation();w.remove();popsOpen--;A.toastTip('🚨 <b>Never tap pop-up buttons!</b> That button installs malware. Always use ✖.');for(let i=0;i<6;i++)spawn('worm');hurt(15);};}
+function finish(win){if(over)return;over=true;
+ const st=endless?null:STAGES[stageI];document.querySelectorAll('.popw').forEach(p=>p.remove());
+ const score=Math.round(kills*10+T*5+lvl*50);const coins=Math.round(coinsGot+kills/3+(win?60+stageI*10:0));
+ A.track('cs_kill',kills);
+ A.end({win,score,coins,stars:win?(P.hp/P.max>.6?3:P.hp/P.max>.3?2:1):0,title:win?'':'SYSTEM HACKED',why:win?'':'The threats broke through. Upgrade in the shop and try again. You will get them next time!',
+  stats:[['Threats stopped',kills],['Survived',fmt(T)],['Level',lvl]]});}
+/* ================= UPDATE ================= */
+function update(dt){if(over)return;T+=dt;P.t+=dt;const st=endless?null:STAGES[stageI];
+ // move
+ let mx=(A.keys.d||A.keys.arrowright?1:0)-(A.keys.a||A.keys.arrowleft?1:0),my=(A.keys.s||A.keys.arrowdown?1:0)-(A.keys.w||A.keys.arrowup?1:0);
+ if(A.stick.on){mx=A.stick.x;my=A.stick.y;}const ml=Math.hypot(mx,my);if(ml>1){mx/=ml;my/=ml;}
+ const sp=P.sp*S*(1+.12*lv('speed'));P.x+=mx*sp*dt;P.y+=my*sp*dt;P.moving=ml>.1;if(mx)P.face=mx>0?1:-1;
+ camX+=(P.x-camX)*Math.min(1,dt*8);camY+=(P.y-camY)*Math.min(1,dt*8);
+ if(P.inv>0)P.inv-=dt;
+ if(lv('shield')&&!P.shieldOn){P.shieldT+=dt;if(P.shieldT>=Math.max(3,9-lv('shield')*1.5)){P.shieldOn=true;}}
+ // spawn
+ spawnT-=dt;const prog=endless?Math.min(1,T/240):T/st.dur,rate=Math.max(.14,.62-prog*.38-(endless?0:stageI*.025));
+ if(spawnT<=0&&ens.length<(boss&&boss.hp>0?(A.LOW?80:110):(A.LOW?140:220))){spawnT=rate;const n=1+Math.floor(prog*3+(endless?T/90:stageI*.35));for(let i=0;i<n;i++)spawn(pick(pool()));}
+ if(st&&st.boss&&!bossSpawned&&T>=st.dur-30){bossSpawned=true;boss=spawn(st.boss);A.banner(EN[st.boss].n.toUpperCase(),'BOSS INCOMING');A.shake(16);A.sfx('boom');A.musicIntensity(1.3);}
+ if(endless&&Math.floor(T/150)>Math.floor((T-dt)/150)){boss=spawn(pick(['king','ransom']));A.banner(boss.e.n.toUpperCase(),'BOSS INCOMING');}
+ if(st&&st.bait&&Math.random()<dt*.12)dropBait();
+ if(Math.random()<dt*.03)gems.push({x:P.x+rnd(-400,400)*S,y:P.y+rnd(-300,300)*S,v:0,kind:pick(['heal','magnet','bomb']),t:0});
+ // weapon
+ P.cd-=dt;const rateM=Math.pow(.82,lv('rate'));
+ if(P.cd<=0&&ens.length){let tg=null,bd=1e9;for(const e of ens){if(e.e.stealth&&dist(e)>170*S)continue;const d=dist(e);if(d<bd){bd=d;tg=e;}}
+  if(tg&&bd<520*S){P.cd=.34*rateM;const n=1+lv('multi'),a0=Math.atan2(tg.y-P.y,tg.x-P.x);A.sfx('shoot');
+   for(let i=0;i<n;i++){const a=a0+(i-(n-1)/2)*.16;shots.push({x:P.x,y:P.y-22*S,vx:Math.cos(a)*620*S,vy:Math.sin(a)*620*S,t:1.2,pierce:lv('pierce'),dmg:20*(1+.3*lv("dmg"))*(1+.1*A.up('dmg')),hitIds:new Set()});}}}
+ for(const s of shots){s.x+=s.vx*dt;s.y+=s.vy*dt;s.t-=dt;
+  for(const e of ens){if(e.hp<=0||s.hitIds.has(e))continue;if(Math.hypot(e.x-s.x,e.y-s.y)<e.r+6){s.hitIds.add(e);damage(e,s.dmg,s.vx,s.vy);if(s.pierce--<=0){s.t=0;break;}}}}
+ shots=shots.filter(s=>s.t>0);
+ // firewall ring
+ const no=lv('orb');if(no){for(let i=0;i<no;i++){const a=P.t*3+i/no*6.283,ox=P.x+Math.cos(a)*85*S,oy=P.y+Math.sin(a)*85*S;for(const e of ens)if(e.hp>0&&Math.hypot(e.x-ox,e.y-oy)<e.r+14*S){if(!e.orbCd||e.orbCd<=0){damage(e,14*(1+.1*A.up('dmg')),e.x-P.x,e.y-P.y);e.orbCd=.35;}}}}
+ for(const e of ens)if(e.orbCd>0)e.orbCd-=dt;
+ // nova
+ if(lv('nova')){novaT+=dt;if(novaT>=Math.max(1.6,4.2-lv('nova')*.5)){novaT=0;const R=(140+lv('nova')*25)*S;A.ring(A.W/2,A.H/2,'#2ec8ff',R);A.sfx('boom');A.shake(4);for(const e of ens)if(dist(e)<R)damage(e,22+lv('nova')*8,e.x-P.x,e.y-P.y);}}
+ // lightning
+ if(lv('zap')){zapT+=dt;if(zapT>=Math.max(.9,2.6-lv('zap')*.3)){zapT=0;let from={x:P.x,y:P.y-20*S},used=new Set();for(let k=0;k<2+lv('zap');k++){let tg=null,bd=360*S;for(const e of ens){if(used.has(e)||e.hp<=0)continue;const d=Math.hypot(e.x-from.x,e.y-from.y);if(d<bd){bd=d;tg=e;}}
+   if(!tg)break;used.add(tg);zaps.push({x1:from.x,y1:from.y,x2:tg.x,y2:tg.y,t:.18});damage(tg,18+lv('zap')*6,0,0);from=tg;}if(used.size)A.sfx('power');}}
+ zaps=zaps.filter(z=>(z.t-=dt)>0);
+ // enemies
+ for(const e of ens){if(e.hp<=0)continue;const d=dist(e),dx=(P.x-e.x)/(d||1),dy=(P.y-e.y)/(d||1);let sp=e.sp;
+  if(e.e.dash){e.dashT-=dt;if(e.dashT<=0&&d<380*S){e.dashT=2.2;e.dvx=dx;e.dvy=dy;e.dashing=.55;}if(e.dashing>0){e.dashing-=dt;e.x+=e.dvx*sp*4.2*dt;e.y+=e.dvy*sp*4.2*dt;}else{e.x+=dx*sp*.7*dt;e.y+=dy*sp*.7*dt;}}
+  else if(e.e.ranged){const want=230*S;const k=d>want?1:d<want-60*S?-.8:0;e.x+=dx*sp*k*dt;e.y+=dy*sp*k*dt;e.cd-=dt;if(e.cd<=0&&d<480*S){e.cd=rnd(1.8,2.8);ebul.push({x:e.x,y:e.y,vx:dx*210*S,vy:dy*210*S,t:4,txt:pick(['OTP?','PIN?','Send money!']),dmg:8});}}
+  else{e.x+=dx*sp*dt;e.y+=dy*sp*dt;}
+  if(e.e.boss){e.cd-=dt;if(e.cd<=0){e.cd=e.id==='ransom'?2.6:3.2;for(let i=0;i<(e.id==='ransom'?3:4);i++)spawn(pick(e.id==='ransom'?['guess','thief','worm','spy']:['bot','guess']),e.x+rnd(-60,60),e.y+rnd(-60,60));
+    if(e.id==='ransom'){for(let i=0;i<14;i++){const a=i/14*6.283;ebul.push({x:e.x,y:e.y,vx:Math.cos(a)*170*S,vy:Math.sin(a)*170*S,t:5,txt:'🔒',dmg:10});}}}
+   if(e.id==='ransom'){e.lockT=(e.lockT||0)+dt;e.locked=(e.lockT%8)>5.5;}}
+  if(e.hit>0)e.hit-=dt;
+  if(d<e.r+16*S&&P.inv<=0){if(e.e.popup){e.hp=0;popWindow();hurt(e.e.dmg);}else hurt(e.e.dmg);if(e.e.dash)e.dashing=0;}}
+ // separation (cheap grid)
+ const cell=40*S,grid=new Map();for(const e of ens){const k=Math.floor(e.x/cell)+','+Math.floor(e.y/cell);(grid.get(k)||grid.set(k,[]).get(k)).push(e);}
+ for(const e of ens){const cx=Math.floor(e.x/cell),cy=Math.floor(e.y/cell);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=grid.get((cx+i)+','+(cy+j));if(!l)continue;for(const o of l){if(o===e)continue;const dx=e.x-o.x,dy=e.y-o.y,d=Math.hypot(dx,dy),m=e.r+o.r;if(d===0){e.x+=rnd(-1,1);e.y+=rnd(-1,1);}else if(d<m){const p=(m-d)/m*.5;e.x+=dx*p*.5;e.y+=dy*p*.5;}}}}
+ ens=ens.filter(e=>{if(e.hp>0)return true;return false;});
+ for(const e of ens)if(dist(e)>1600*S&&!e.e.boss){const a=Math.random()*6.283,d=Math.hypot(A.W,A.H)/2+40;e.x=P.x+Math.cos(a)*d;e.y=P.y+Math.sin(a)*d;}
+ // enemy bullets
+ for(const b of ebul){b.x+=b.vx*dt;b.y+=b.vy*dt;b.t-=dt;if(Math.hypot(b.x-P.x,b.y-(P.y-20*S))<18*S){b.t=0;hurt(b.dmg);}}ebul=ebul.filter(b=>b.t>0);
+ // gems
+ const mag=(90+60*lv('magnet')*1.6)*S*(1+.15*A.up('mag'));
+ for(const gm of gems){gm.t+=dt;const d=Math.hypot(gm.x-P.x,gm.y-P.y);
+  if(gm.bait){if(d<26*S){gm.dead=true;A.sfx('bad');A.shake(8);A.banner('IT WAS BAIT!','PHISHING');A.toastTip('🎣 <b>That "FREE" gift was phishing bait.</b> Real rewards never shout FREE. Avoid them!',4200);for(let i=0;i<7;i++)spawn(pick(['phish','guess']),gm.x+rnd(-80,80)*S,gm.y+rnd(-80,80)*S);}continue;}
+  if(gm.kind){if(d<30*S){gm.dead=true;A.sfx('power');if(gm.kind==='heal'){P.hp=Math.min(P.max,P.hp+30);A.ftext(A.W/2,A.H/2-70,'+30 HP 🔒 HTTPS','#2be58f',16);}
+    else if(gm.kind==='magnet'){for(const q of gems)if(!q.bait&&!q.kind)q.pull=true;A.ftext(A.W/2,A.H/2-70,'MAGNET!','#ffd24a',18);}
+    else{A.ring(A.W/2,A.H/2,'#fff',Math.max(A.W,A.H));A.shake(14);A.sfx('boom');for(const e of ens)if(!e.e.boss&&dist(e)<Math.max(A.W,A.H)*.7)e.hp=0,kills++,gems.push({x:e.x,y:e.y,v:e.e.xp});A.ftext(A.W/2,A.H/2-70,'PATCH DAY! 💣','#fff',20);ens=ens.filter(e=>e.hp>0);}}continue;}
+  if(d<mag||gm.pull){gm.pull=true;const k=Math.min(1,dt*10);gm.x+=(P.x-gm.x)*k;gm.y+=(P.y-20*S-gm.y)*k;}
+  if(d<22*S){gm.dead=true;if(gm.coin){coinsGot+=gm.v;A.sfx('coin');}else{A.sfx('pick');gainXP(gm.v);}}}
+ gems=gems.filter(q=>!q.dead);if(gems.length>400)gems.splice(0,gems.length-400);
+ if(!endless&&T>=st.dur&&(!st.boss||(boss&&boss.hp<=0))){A.track('cs_boss',st.boss?1:0);finish(true);return;}
+ if(!endless&&T>=st.dur&&st.boss&&boss&&boss.hp>0&&Math.floor(T)%5===0&&Math.floor(T-dt)%5!==0)A.toastTip('⏱ Time is up, but the <b>boss</b> is still alive. Defeat it to clear the stage!');
+ A.musicIntensity(boss&&boss.hp>0?1.3:.7+Math.min(.5,ens.length/120));
+ ui();}
+function damage(e,d,vx,vy){if(e.hp<=0)return;if(e.locked){d*=.08;}e.hp-=d;e.hit=.08;const l=Math.hypot(vx,vy)||1;if(!e.e.boss){e.x+=vx/l*6*S;e.y+=vy/l*6*S;}A.sfx('hit');
+ if(e.hp<=0){kills++;A.sfx('kill');const sx=e.x-camX+A.W/2,sy=e.y-camY+A.H/2;A.burst(sx,sy,e.e.c,e.e.boss?60:10,e.e.boss?400:200);
+  if(e.e.boss){A.shake(24);A.hitstop(180);A.sfx('boom');A.banner(e.e.n+' DESTROYED','BOSS DOWN');for(let i=0;i<20;i++)gems.push({x:e.x+rnd(-80,80),y:e.y+rnd(-80,80),v:5,coin:true});}
+  gems.push({x:e.x,y:e.y,v:e.e.xp});if(Math.random()<.08)gems.push({x:e.x+10,y:e.y,v:ri(1,3),coin:true});
+  if(e.e.split)for(let i=0;i<2;i++)spawn(e.e.split,e.x+rnd(-14,14),e.y+rnd(-14,14));}}
+/* ================= DRAW ================= */
+function draw(g){const W=A.W,H=A.H,ox=W/2-camX,oy=H/2-camY;
+ g.fillStyle='rgba(4,6,16,.42)';g.fillRect(0,0,W,H);
+ const gs=80*S;g.strokeStyle='rgba(90,140,255,.13)';g.lineWidth=1;g.beginPath();for(let x=((ox%gs)+gs)%gs;x<W;x+=gs){g.moveTo(x,0);g.lineTo(x,H);}for(let y=((oy%gs)+gs)%gs;y<H;y+=gs){g.moveTo(0,y);g.lineTo(W,y);}g.stroke();
+ if(!P)return;
+ // gems
+ for(const q of gems){const x=q.x+ox,y=q.y+oy;if(x<-30||x>W+30||y<-30||y>H+30)continue;
+  if(q.bait){const b=Math.sin(q.t*5)*3;g.font=`${26*S}px serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('🎁',x,y+b);g.font=`900 ${10*S+3}px Orbitron`;g.fillStyle='#ffd24a';g.fillText('FREE!',x,y-22*S+b);continue;}
+  if(q.kind){g.font=`${24*S}px serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(q.kind==='heal'?'🔒':q.kind==='magnet'?'🧲':'💣',x,y+Math.sin(q.t*4)*3);continue;}
+  if(q.coin){g.fillStyle='#ffd24a';g.beginPath();g.arc(x,y,6*S,0,7);g.fill();g.fillStyle='#a87a00';g.fillRect(x-1,y-3*S,2,6*S);continue;}
+  const s=(q.v>=5?10:q.v>=3?8:6)*S;g.fillStyle=q.v>=5?'#ff3fa4':q.v>=3?'#2be58f':'#2ec8ff';g.beginPath();g.moveTo(x,y-s*1.3);g.lineTo(x+s,y);g.lineTo(x,y+s*1.3);g.lineTo(x-s,y);g.closePath();g.fill();}
+ // enemies
+ for(const e of ens){const x=e.x+ox,y=e.y+oy;if(x<-80||x>W+80||y<-80||y>H+80)continue;const sp=SPR[e.id],sz=sp.s*(e.r/e.e.r);
+  let a=1;if(e.e.stealth){const d=dist(e);a=d<170*S?1:.08+.05*Math.sin(P.t*9+e.x);}g.globalAlpha=a;
+  if(e.dashing>0){g.globalAlpha=.3*a;g.drawImage(sp.c,x-sz/2-e.dvx*16,y-sz/2-e.dvy*16,sz,sz);g.globalAlpha=a;}
+  g.drawImage(sp.c,x-sz/2,y-sz/2,sz,sz);
+  if(e.hit>0){g.globalCompositeOperation='lighter';g.globalAlpha=.6;g.drawImage(sp.c,x-sz/2,y-sz/2,sz,sz);g.globalCompositeOperation='source-over';}
+  g.globalAlpha=1;
+  if(e.locked){g.strokeStyle='#ffd24a';g.lineWidth=4;g.setLineDash([8,6]);g.beginPath();g.arc(x,y,e.r+14,0,7);g.stroke();g.setLineDash([]);g.font=`${20*S}px serif`;g.fillText('🔒',x,y-e.r-18);}
+  if(e.e.boss||e.hp<e.max){const w=e.e.boss?e.r*2.4:e.r*2;g.fillStyle='rgba(0,0,0,.6)';g.fillRect(x-w/2,y-e.r-10,w,e.e.boss?7:4);g.fillStyle=e.e.boss?'#ff3b5c':'#2be58f';g.fillRect(x-w/2,y-e.r-10,w*Math.max(0,e.hp/e.max),e.e.boss?7:4);}}
+ // enemy bullets
+ g.textAlign='center';g.textBaseline='middle';for(const b of ebul){const x=b.x+ox,y=b.y+oy;g.fillStyle='rgba(160,77,255,.9)';g.beginPath();g.roundRect(x-22*S,y-10*S,44*S,20*S,8);g.fill();g.fillStyle='#fff';g.font=`700 ${11*S+2}px Rajdhani`;g.fillText(b.txt,x,y+1);}
+ // shots
+ g.strokeStyle=A.skinColors()[1];g.lineWidth=4*S;g.lineCap='round';g.shadowColor=A.skinColors()[1];g.shadowBlur=10;g.beginPath();for(const s of shots){const x=s.x+ox,y=s.y+oy,l=Math.hypot(s.vx,s.vy);g.moveTo(x,y);g.lineTo(x-s.vx/l*14*S,y-s.vy/l*14*S);}g.stroke();g.shadowBlur=0;
+ // zaps
+ g.strokeStyle='#bfe9ff';g.lineWidth=3;for(const z of zaps){g.globalAlpha=z.t/.18;g.beginPath();g.moveTo(z.x1+ox,z.y1+oy);for(let i=1;i<6;i++){const k=i/6;g.lineTo(z.x1+(z.x2-z.x1)*k+ox+rnd(-10,10),z.y1+(z.y2-z.y1)*k+oy+rnd(-10,10));}g.lineTo(z.x2+ox,z.y2+oy);g.stroke();}g.globalAlpha=1;
+ // firewall orbs
+ const no=lv('orb');for(let i=0;i<no;i++){const a=P.t*3+i/no*6.283,x=P.x+Math.cos(a)*85*S+ox,y=P.y+Math.sin(a)*85*S+oy;const gr=g.createRadialGradient(x,y,1,x,y,16*S);gr.addColorStop(0,'#fff');gr.addColorStop(.4,'#ff8a2b');gr.addColorStop(1,'rgba(255,60,0,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,16*S,0,7);g.fill();}
+ // player
+ const px=P.x+ox,py=P.y+oy;
+ if(P.shieldOn){g.strokeStyle='rgba(46,200,255,.8)';g.lineWidth=3;g.beginPath();g.arc(px,py-24*S,38*S,0,7);g.stroke();g.fillStyle='rgba(46,200,255,.12)';g.fill();}
+ if(!(P.inv>0&&Math.floor(P.t*20)%2))A.drawHero(px,py,S*1.05,P.t,{run:P.moving,flip:P.face<0,aim:true});
+ // offscreen boss arrow
+ if(boss&&boss.hp>0){const bx=boss.x+ox,by=boss.y+oy;if(bx<0||bx>W||by<0||by>H){const a=Math.atan2(by-H/2,bx-W/2),r=Math.min(W,H)/2-40;g.save();g.translate(W/2+Math.cos(a)*r,H/2+Math.sin(a)*r);g.rotate(a);g.fillStyle='#ff3b5c';g.beginPath();g.moveTo(16,0);g.lineTo(-10,-11);g.lineTo(-10,11);g.closePath();g.fill();g.restore();}}}
+A.init({id:'cs',title:'CYBER<br>SURVIVORS',tag:'Survive the hacker swarm. Level up with real security tools.',track:'t1',acc:'#2f8bff',music:'drive',stages:STAGES,shop:SHOP,facts:FACTS,
+ how:'Move with <b>WASD / arrow keys</b> or <b>drag anywhere</b> on your phone. Your hero shoots automatically. Grab blue gems to level up and pick powers.',start});
+A.loop(update,draw);
+window.__cs={get shots(){return shots},get P(){return P},get ens(){return ens},finish,get T(){return T},set T(v){T=v;}};
+})();
+</script></body></html>

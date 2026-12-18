@@ -1,0 +1,184 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Guardrail Defense · GamingHero</title>
+<link rel="stylesheet" href="arcade.css">
+<style>
+.bot{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;gap:8px;align-items:center;justify-content:center;padding:8px 10px 12px;background:linear-gradient(0deg,rgba(2,4,12,.85),transparent);flex-wrap:wrap}
+.ab{position:relative;width:58px;height:58px;font-size:26px;background:rgba(6,10,26,.85);border:2px solid var(--line);border-radius:50%;overflow:hidden}
+.ab small{position:absolute;bottom:2px;left:0;right:0;font-size:9px;font-family:Orbitron}
+.ab i{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.65);pointer-events:none}
+.wv{font-family:Orbitron;font-weight:900;font-size:15px;padding:14px 18px;color:#05101f;background:linear-gradient(135deg,var(--gold),#fff6c8);clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+.wv:disabled{opacity:.4}
+.spd{font-family:Orbitron;font-size:14px;padding:12px;background:rgba(6,10,26,.85);border:1px solid var(--line)}
+.inc{position:fixed;left:50%;top:58px;transform:translateX(-50%);z-index:5;font-size:15px;padding:5px 12px;background:rgba(6,10,26,.8);border:1px solid var(--line);white-space:nowrap;max-width:96vw;overflow:hidden;text-overflow:ellipsis}
+.menu{position:fixed;z-index:8;width:min(320px,94vw);padding:10px;background:rgba(8,12,30,.95);border:1px solid var(--line);display:none;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+.menu.on{display:block;animation:bi .18s}
+.menu .h{font-family:Orbitron;font-size:11px;letter-spacing:2px;color:var(--gold);margin-bottom:6px}
+.menu button.t{display:flex;gap:8px;align-items:center;width:100%;text-align:left;padding:7px;margin:4px 0;background:#141c40;border:1px solid #2c3a70}
+.menu button.t:disabled{opacity:.4}
+.menu button.t i{font-style:normal;font-size:26px;width:34px;text-align:center}
+.menu button.t b{display:block;font-size:15.5px}.menu button.t span{display:block;font-size:13px;color:var(--mut);line-height:1.15}
+.menu button.t em{margin-left:auto;font-style:normal;font-family:Orbitron;font-size:13px;color:var(--gold);white-space:nowrap}
+</style></head><body>
+<div class="inc" id="inc"></div><div class="menu" id="menu"></div>
+<div class="bot" id="bar" style="display:none"><button class="ab" id="ab1" title="Kill Switch">⛔<small>FREEZE</small><i></i></button><button class="ab" id="ab2" title="Emergency Patch">🩹<small>PATCH</small><i></i></button><button class="wv" id="wv">▶ START WAVE</button><button class="spd" id="spd">1×</button></div>
+<script src="bgmap.js"></script><script src="../briefs.js"></script><script src="arcade.js"></script>
+<script>
+(function(){
+const A=AR,{rnd,ri,pick,clamp}=A;
+const TW={
+ filter:{n:'Input Filter',ic:'🧱',c:'#2f8bff',cost:50,rng:120,rate:.45,dmg:9,d:'Fast shots. Blocks bad prompts at the door.'},
+ check:{n:'Output Checker',ic:'🔍',c:'#ff3fa4',cost:80,rng:150,rate:1.2,dmg:42,d:'Laser that pierces Jailbreaker armour.'},
+ scan:{n:'Injection Scanner',ic:'📡',c:'#2be58f',cost:70,rng:135,rate:.9,dmg:5,d:'Reveals hidden injections and slows enemies.'},
+ human:{n:'Human Review',ic:'🧑‍⚖️',c:'#ffd24a',cost:110,rng:170,rate:2,dmg:34,d:'Slow, big area blasts. Great against crowds.'}};
+const EN={
+ prompt:{n:'Bad Prompt',ic:'💬',c:'#ff8a2b',hp:40,sp:44,gold:6,r:15},
+ jail:{n:'Jailbreaker',ic:'🎭',c:'#a04dff',hp:90,sp:36,gold:12,r:18,armor:true},
+ inject:{n:'Prompt Injection',ic:'💉',c:'#2ec8ff',hp:50,sp:52,gold:10,r:15,stealth:true},
+ poison:{n:'Data Poisoner',ic:'☠️',c:'#2be58f',hp:80,sp:38,gold:12,r:17,heal:true},
+ spam:{n:'Spam Bot',ic:'🐝',c:'#ffd24a',hp:16,sp:78,gold:2,r:11},
+ adv:{n:'Sticker Attack',ic:'🌀',c:'#ff5a3c',hp:60,sp:50,gold:10,r:15,blink:true},
+ agent:{n:'Hijacked Agent',ic:'🤖',c:'#ff3b5c',hp:150,sp:58,gold:16,r:19},
+ clone:{n:'Deepfake',ic:'👥',c:'#c9b6ff',hp:70,sp:46,gold:8,r:16,split:true},
+ boss:{n:'ROGUE AI',ic:'👾',c:'#ff2b4a',hp:2600,sp:22,gold:150,r:34,armor:true,boss:true}};
+const PATHS=[
+ [[-.05,.3],[.28,.3],[.28,.72],[.6,.72],[.6,.28],[.85,.28],[.85,.75],[1.05,.75]],
+ [[.12,-.05],[.12,.6],[.42,.6],[.42,.25],[.72,.25],[.72,.7],[1.05,.7]],
+ [[-.05,.75],[.25,.75],[.25,.3],[.5,.3],[.5,.78],[.78,.78],[.78,.3],[1.05,.3]],
+ [[-.05,.5],[.2,.5],[.2,.22],[.45,.22],[.45,.62],[.7,.62],[.7,.32],[.9,.32],[.9,1.05]]];
+const STAGES=[
+ {name:"Don't Feed the Bot",ic:'💬',intro:'Bad Prompts try to make the AI leak secrets. Build Input Filters along the path to block them before they reach the AI core!',goal:'Survive 5 waves',tip:'Build towers at corners. Enemies stay in range longer there.',
+  waves:['prompt*6','prompt*9','prompt*8,spam*6','prompt*12','prompt*10,spam*10'],towers:['filter','human'],gold:150,learn:['Never type passwords, PINs or private info into AI.','Input filters stop harmful requests at the door.']},
+ {name:'Prompt Heist',ic:'💉',intro:'Prompt Injections are HIDDEN instructions. Your normal towers cannot see them! Build an Injection Scanner to reveal them.',goal:'Survive 6 waves',tip:'Put Scanners in the middle of your defence. Revealed injections can be hit by every tower.',
+  waves:['prompt*6','inject*4,prompt*4','inject*6','prompt*8,inject*5','spam*12,inject*4','inject*10'],towers:['filter','scan','human'],gold:170,learn:['Prompt injection hides orders for AI inside web pages, emails and files.','Safe AI treats outside text as data, not orders.']},
+ {name:'Guardrail Run',ic:'🎭',intro:'Jailbreakers wear masks of role-play and tricks. Their armour shrugs off normal shots. Only the Output Checker laser pierces it!',goal:'Survive 6 waves',tip:'Mix Output Checkers with Input Filters. Checkers for armour, Filters for swarms.',
+  waves:['prompt*8','jail*3,prompt*5','jail*5','spam*14,jail*3','jail*6,inject*3','jail*8,prompt*8'],towers:['filter','check','scan','human'],gold:190,learn:['Jailbreaks are trick prompts that try to break AI rules.','Strong AI stacks several layers of guardrails.']},
+ {name:'Poisoned Well',ic:'☠️',intro:'Data Poisoners heal every attacker near them, like bad data spreading through training. Take them out first!',goal:'Survive 7 waves',tip:'Human Review blasts are great against groups with a Poisoner in the middle.',
+  waves:['prompt*8,poison*1','poison*3,prompt*6','jail*4,poison*2','spam*16,poison*2','poison*5,inject*4','jail*6,poison*3','poison*6,prompt*12'],towers:['filter','check','scan','human'],gold:210,learn:['Data poisoning sneaks bad data in to change what AI learns.','Check data sources and look for strange patterns.']},
+ {name:'Sticker Attack',ic:'🌀',intro:'Adversarial Stickers confuse AI vision. They glitch and teleport forward when hit! Spread your towers out to catch them.',goal:'Survive 7 waves',tip:'Teleporters skip ahead, so keep some towers near the AI core too.',
+  waves:['adv*5,prompt*4','adv*8','spam*14,adv*4','jail*4,adv*6','adv*10,inject*3','poison*3,adv*8','adv*14'],towers:['filter','check','scan','human'],gold:220,learn:['Tiny sneaky changes can fool AI vision.','Defences: train on tricky examples and double-check with other sensors.']},
+ {name:'Agent Leash',ic:'🤖',intro:'Hijacked AI Agents are fast and tough. They were given too much power! Upgrade your towers to stop them.',goal:'Survive 7 waves',tip:'Tap a tower to UPGRADE it. Level 3 towers are much stronger.',
+  waves:['agent*3,prompt*6','agent*5','spam*16,agent*3','jail*5,agent*4','agent*7,inject*4','poison*3,agent*6','agent*10'],towers:['filter','check','scan','human'],gold:260,learn:['Give AI agents only the access they need.','Risky actions like paying or deleting need human approval.']},
+ {name:'Clone Call',ic:'👥',intro:'Deepfakes split into two copies when destroyed. Area damage from Human Review cleans them up fast!',goal:'Survive 8 waves',tip:'Clones multiply. Put Human Review where the path bends to hit many at once.',
+  waves:['clone*5','clone*7,prompt*5','spam*14,clone*4','jail*5,clone*5','clone*10','agent*4,clone*6','inject*5,clone*8','clone*14'],towers:['filter','check','scan','human'],gold:280,learn:['AI can clone voices and faces from short clips.','Verify through a second channel: call back on a known number.']},
+ {name:'The Shadow Files',ic:'👾',head:'FINAL BOSS',intro:'The ROGUE AI is coming, with every attacker you have met. It has heavy armour. Use everything: upgrades, abilities, and Output Checkers!',goal:'Survive 8 waves and stop the Rogue AI',tip:'Save Kill Switch for the boss wave. Level-3 Output Checkers melt its armour.',
+  waves:['prompt*10,spam*10','jail*6,inject*5','poison*4,agent*4','adv*10,clone*5','agent*6,jail*6','clone*10,inject*6','spam*25,poison*4','boss*1,agent*6,jail*6'],towers:['filter','check','scan','human'],gold:320,learn:['Security for AI needs many layers working together.','Humans stay in charge: test, monitor and keep a STOP button.']}];
+const SHOP=[{id:'gold',n:'Bigger Budget',ic:'🪙',d:'+30 starting gold per level',cost:[100,200,350,550]},{id:'lives',n:'Sturdy Core',ic:'💠',d:'+3 core lives per level',cost:[80,180,320]},
+ {id:'dmg',n:'Hardened Towers',ic:'⚔️',d:'+8% tower damage per level',cost:[150,300,500,800]},{id:'cd',n:'Faster Abilities',ic:'⏱️',d:'-12% ability cooldown per level',cost:[120,260,450]}];
+const FACTS=['Prompt injection hides instructions for AI inside normal-looking text.','A jailbreak tries to trick AI into breaking its rules.','Data poisoning corrupts what an AI learns.','AI agents should only get the permissions they need.','Report jailbreaks to the company. Do not post them online.'];
+/* state */
+let L,path,seg,tot,spots,towers,ens,shots,booms,lives,maxLives,gold,wave,waving,queue,spawnT,stI,endless,over,sel,ab,spd,tt,kills,S,earlyBonus;
+function layout(){const W=A.W,H=A.H,top=92,bot=86,h=H-top-bot;S=Math.min(W,h*1.5)/900+.25;
+ path=L.path.map(([x,y])=>[x*W,top+y*h]);seg=[];tot=0;for(let i=0;i<path.length-1;i++){const d=Math.hypot(path[i+1][0]-path[i][0],path[i+1][1]-path[i][1]);seg.push(d);tot+=d;}
+ if(spots){for(const sp of spots){sp.x=sp.nx*W;sp.y=top+sp.ny*h;}}else{spots=[];const gap=105*S;for(let d=gap*.6;d<tot-gap*.3;d+=gap*.85){const p=posAt(d),q=posAt(d+4),nx=-(q[1]-p[1]),ny=q[0]-p[0],l=Math.hypot(nx,ny)||1;
+   for(const sgn of [1,-1]){const x=p[0]+nx/l*58*S*sgn,y=p[1]+ny/l*58*S*sgn;if(x<26||x>W-26||y<top+10||y>H-bot-6)continue;if(nearPath(x,y)<44*S)continue;if(spots.some(s=>Math.hypot(s.x-x,s.y-y)<70*S))continue;spots.push({x,y,nx:x/W,ny:(y-top)/h});}}}}
+function nearPath(x,y){let best=1e9;for(let i=0;i<path.length-1;i++){const [ax,ay]=path[i],[bx,by]=path[i+1],dx=bx-ax,dy=by-ay,t=clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy),0,1);best=Math.min(best,Math.hypot(x-(ax+dx*t),y-(ay+dy*t)));}return best;}
+function posAt(d){for(let i=0;i<seg.length;i++){if(d<=seg[i]){const k=d/seg[i];return [path[i][0]+(path[i+1][0]-path[i][0])*k,path[i][1]+(path[i+1][1]-path[i][1])*k];}d-=seg[i];}return path[path.length-1];}
+A.onResize=()=>{if(L)layout();};
+function genEndless(n){const pool=['prompt','spam','jail','inject','poison','adv','agent','clone'];const kinds=pool.slice(0,Math.min(pool.length,2+Math.floor(n/2)));let parts=[];const k=ri(1,3);for(let i=0;i<k;i++)parts.push(pick(kinds)+'*'+Math.round(5+n*1.6));if(n%10===9)parts.push('boss*1');return parts.join(',');}
+function start(si,mode){stI=si;endless=mode==='endless';const st=endless?null:STAGES[si];
+ L={path:PATHS[endless?ri(0,3):si%4],waves:endless?null:st.waves,towers:endless?['filter','check','scan','human']:st.towers};spots=null;layout();
+ towers=[];ens=[];shots=[];booms=[];maxLives=20+3*A.up('lives');lives=maxLives;gold=(endless?250:st.gold)+30*A.up('gold');wave=0;waving=false;queue=[];spawnT=0;over=false;sel=null;tt=0;kills=0;spd=1;earlyBonus=0;
+ ab={freeze:0,patch:0,frozen:0};A.timeScale=1;A.$('spd').textContent='1×';A.$('bar').style.display='flex';closeMenu();
+ A.hud(`<div class="pill">💠 <b id="hL"></b></div><div class="pill">🪙 <b id="hG"></b></div><div class="pill" id="hW"></div>`);
+ A.banner(endless?'ENDLESS DEFENSE':'STAGE '+(si+1),endless?'HOW MANY WAVES CAN YOU HOLD?':st.name.toUpperCase());ui();}
+function waveStr(i){return endless?genEndless(i):L.waves[i];}
+function nWaves(){return endless?Infinity:L.waves.length;}
+function ui(){A.$('hL').textContent=lives;A.$('hG').textContent=gold;A.$('hW').innerHTML=`WAVE <b>${Math.min(waving?wave:wave+1,nWaves())}</b>${endless?'':'/'+nWaves()}`;
+ const w=wave<nWaves()?waveStr(wave):null;A.$('inc').innerHTML=waving?`Wave ${wave} in progress… ${queue.length||wave>=nWaves()?'':'(call the next one early for bonus gold!)'}`:w?'Next: '+w.split(',').map(p=>{const [id,n]=p.split('*');return `${EN[id].ic} ${EN[id].n} ×${n}`;}).join(' · '):'';
+ const wb=A.$('wv');wb.disabled=(waving&&queue.length>0)||wave>=nWaves();wb.textContent=waving?'⏩ NEXT WAVE +BONUS':'▶ START WAVE';}
+function callWave(){if(over||wave>=nWaves()||(waving&&queue.length))return;if(waving){const b=20+wave*3;gold+=b;A.ftext(A.W/2,120,'+'+b+' EARLY BONUS','#ffd24a',18);}
+ const w=waveStr(wave);queue=[];w.split(',').forEach(p=>{const [id,n]=p.split('*');for(let i=0;i<+n;i++)queue.push(id);});queue.sort(()=>Math.random()-.5);if(queue.includes('boss')){queue=queue.filter(x=>x!=='boss');queue.splice(Math.floor(queue.length/2),0,'boss');}
+ wave++;waving=true;spawnT=0;A.sfx('power');A.banner('WAVE '+wave);if(w.includes('boss')){A.banner('ROGUE AI','BOSS WAVE');A.musicIntensity(1.3);}closeMenu();ui();}
+A.$('wv').onclick=()=>{A.sfx('click');callWave();};
+A.$('spd').onclick=()=>{spd=spd===1?2:1;A.timeScale=spd;A.$('spd').textContent=spd+'×';A.sfx('click');};
+const cdF=()=>Math.pow(.88,A.up('cd'));
+A.$('ab1').onclick=()=>{if(over||ab.freeze>0||!waving)return;ab.freeze=30*cdF();ab.frozen=4;A.sfx('power');A.banner('KILL SWITCH','ALL ATTACKERS FROZEN');A.ring(A.W/2,A.H/2,'#2ec8ff',Math.max(A.W,A.H));};
+A.$('ab2').onclick=()=>{if(over||ab.patch>0||!waving)return;ab.patch=25*cdF();A.sfx('boom');A.shake(12);A.banner('EMERGENCY PATCH');for(const e of ens){hit(e,e.e.boss?150:70,null,true);A.burst(e.x,e.y,'#2be58f',8);}};
+/* menu */
+function openMenu(sp){sel=sp;const m=A.$('menu'),t=sp.tower;let h='';
+ if(!t){h=`<div class="h">BUILD A DEFENCE</div>`+L.towers.map(id=>{const d=TW[id];return `<button class="t" data-b="${id}" ${gold<d.cost?'disabled':''}><i>${d.ic}</i><div><b>${d.n}</b><span>${d.d}</span></div><em>🪙${d.cost}</em></button>`;}).join('');}
+ else{const d=TW[t.id],uc=Math.round(d.cost*(t.lv===1?.9:1.4));h=`<div class="h">${d.ic} ${d.n.toUpperCase()} · LV ${t.lv}</div><div style="font-size:14px;color:var(--mut);margin-bottom:4px">${d.d}</div>`+
+  (t.lv<3?`<button class="t" data-u="1" ${gold<uc?'disabled':''}><i>⬆️</i><div><b>Upgrade to LV ${t.lv+1}</b><span>+60% damage, +12% range</span></div><em>🪙${uc}</em></button>`:'<div style="padding:8px;color:var(--gold);font-family:Orbitron;font-size:13px">★ MAX LEVEL</div>')+
+  `<button class="t" data-s="1"><i>💱</i><div><b>Sell</b><span>Get 60% back</span></div><em>+${Math.round(t.spent*.6)}</em></button>`;}
+ m.innerHTML=h+`<button class="t" data-x="1" style="justify-content:center">Close</button>`;m.classList.add('on');const mw=m.offsetWidth,mh=m.offsetHeight;
+ m.style.left=clamp(sp.x-mw/2,4,A.W-mw-4)+'px';m.style.top=(sp.y+40+mh<A.H-80?sp.y+36:Math.max(60,sp.y-mh-36))+'px';
+ m.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const d=TW[b.dataset.b];if(gold<d.cost)return;gold-=d.cost;sp.tower={id:b.dataset.b,lv:1,cd:0,ang:0,spent:d.cost};A.sfx('place');A.burst(sp.x,sp.y,d.c,14);A.track('gd_build');closeMenu();ui();});
+ m.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{const d=TW[t.id],uc=Math.round(d.cost*(t.lv===1?.9:1.4));if(gold<uc)return;gold-=uc;t.spent+=uc;t.lv++;A.sfx('upgrade');A.ring(sp.x,sp.y,d.c,60);A.track('gd_up');closeMenu();ui();});
+ m.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{gold+=Math.round(t.spent*.6);sp.tower=null;A.sfx('coin');closeMenu();ui();});
+ m.querySelector('[data-x]').onclick=closeMenu;}
+function closeMenu(){A.$('menu').classList.remove('on');sel=null;}
+A.onTap=(x,y)=>{if(over||!spots)return;let best=null,bd=40*Math.max(.9,S);for(const s of spots){const d=Math.hypot(s.x-x,s.y-y);if(d<bd){bd=d;best=s;}}if(best){A.sfx('click');openMenu(best);}else closeMenu();};
+/* combat */
+function spawnE(id){const e=EN[id],k=endless?1+wave*.12:1+stI*.1+wave*.06;ens.push({id,e,d:0,hp:e.hp*k,max:e.hp*k,slow:0,seen:0,blinkCd:0,x:path[0][0],y:path[0][1]});}
+function hit(en,dmg,tw,ignoreArmor){if(en.hp<=0)return;let m=1+.08*A.up('dmg');if(en.e.armor&&!ignoreArmor&&!(tw&&tw.id==='check'))m*=.2;en.hp-=dmg*m;en.flash=.08;
+ if(en.e.blink&&en.blinkCd<=0&&en.hp>0&&Math.random()<.35){en.d+=70*S;en.blinkCd=1.2;A.burst(en.x,en.y,'#ff5a3c',8);}
+ if(en.hp<=0){kills++;gold+=en.e.gold;A.sfx('kill');A.burst(en.x,en.y,en.e.c,en.e.boss?60:12,en.e.boss?400:180);A.ftext(en.x,en.y-16,'+'+en.e.gold,'#ffd24a',13);A.track('gd_kill');
+  if(en.e.split){for(let i=0;i<2;i++){const c={id:'spam',e:Object.assign({},EN.spam,{n:'Clone copy',ic:'👤',c:'#c9b6ff'}),d:en.d-i*12,hp:22,max:22,slow:0,seen:0,blinkCd:0,x:en.x,y:en.y};ens.push(c);}}
+  if(en.e.boss){A.shake(26);A.hitstop(200);A.sfx('boom');A.banner('ROGUE AI STOPPED','BOSS DOWN');}ui();}}
+function update(dt){if(!L||over)return;tt+=dt;
+ for(const k of ['freeze','patch'])if(ab[k]>0)ab[k]-=dt;if(ab.frozen>0)ab.frozen-=dt;
+ A.$('ab1').querySelector('i').style.height=(ab.freeze>0?ab.freeze/(30*cdF())*100:0)+'%';A.$('ab2').querySelector('i').style.height=(ab.patch>0?ab.patch/(25*cdF())*100:0)+'%';
+ if(waving&&queue.length){spawnT-=dt;if(spawnT<=0){const id=queue.shift();spawnE(id);spawnT=id==='spam'?.35:id==='boss'?2:.85;if(!queue.length)ui();}}
+ // enemies
+ for(const en of ens){if(en.hp<=0)continue;if(en.blinkCd>0)en.blinkCd-=dt;if(en.flash>0)en.flash-=dt;
+  const sp=en.e.sp*S*(en.slow>0?.55:1)*(ab.frozen>0?0:1);en.slow=Math.max(0,en.slow-dt);en.seen=Math.max(0,en.seen-dt);
+  en.d+=sp*dt;const p=posAt(en.d);en.x=p[0];en.y=p[1];
+  if(en.e.heal){en.hcd=(en.hcd||0)-dt;if(en.hcd<=0){en.hcd=1.5;for(const o of ens)if(o!==en&&o.hp>0&&Math.hypot(o.x-en.x,o.y-en.y)<90*S){o.hp=Math.min(o.max,o.hp+o.max*.12);A.ftext(o.x,o.y-14,'+','#2be58f',14);}}}
+  if(en.d>=tot){en.hp=0;en.leak=true;lives-=en.e.boss?10:1;A.sfx('hurt');A.shake(8);A.ftext(path[path.length-1][0]-30,path[path.length-1][1],'-'+(en.e.boss?10:1),'#ff3b5c',20);
+   if(!en.warned)A.toastTip(`${en.e.ic} <b>${en.e.n}</b> reached the AI core! ${en.e.armor?'Armour needs <b>Output Checkers</b>.':en.e.stealth?'Hidden ones need an <b>Injection Scanner</b> nearby.':'Build or upgrade more towers.'}`,3000);
+   ui();if(lives<=0){finish(false);return;}}}
+ ens=ens.filter(e=>e.hp>0);
+ // towers
+ for(const sp of spots){const t=sp.tower;if(!t)continue;const d=TW[t.id],lvm=1+.6*(t.lv-1),rng=d.rng*S*(1+.12*(t.lv-1));t.cd-=dt;
+  if(t.id==='scan'){for(const en of ens)if(Math.hypot(en.x-sp.x,en.y-sp.y)<rng){en.seen=.25;en.slow=.25+.1*t.lv;}}
+  if(t.cd>0)continue;let tg=null,far=-1;for(const en of ens){if(en.e.stealth&&en.seen<=0&&t.id!=='scan')continue;if(Math.hypot(en.x-sp.x,en.y-sp.y)<rng&&en.d>far){far=en.d;tg=en;}}
+  if(!tg)continue;t.cd=d.rate/(t.id==='filter'?1+.15*(t.lv-1):1);t.ang=Math.atan2(tg.y-sp.y,tg.x-sp.x);
+  if(t.id==='filter'){shots.push({k:'b',x:sp.x,y:sp.y,tg,sp:520*S,dmg:d.dmg*lvm,c:d.c,tw:t});A.sfx('shoot');}
+  else if(t.id==='check'){hit(tg,d.dmg*lvm,t);shots.push({k:'l',x1:sp.x,y1:sp.y,x2:tg.x,y2:tg.y,t:.15,c:d.c});A.sfx('hit');}
+  else if(t.id==='scan'){hit(tg,d.dmg*lvm,t);booms.push({x:sp.x,y:sp.y,r:0,R:rng,t:.5,c:d.c,ring:true});}
+  else{shots.push({k:'a',x:sp.x,y:sp.y,sx:sp.x,sy:sp.y,tx:tg.x,ty:tg.y,t:0,T:.7,dmg:d.dmg*lvm,c:d.c,tw:t,R:55*S*(1+.15*(t.lv-1))});A.sfx('jump');}}
+ // projectiles
+ for(const s of shots){if(s.k==='b'){if(s.tg.hp<=0){s.dead=true;continue;}const dx=s.tg.x-s.x,dy=s.tg.y-s.y,d=Math.hypot(dx,dy);if(d<10){hit(s.tg,s.dmg,s.tw);s.dead=true;A.burst(s.x,s.y,s.c,3,80);}else{s.x+=dx/d*s.sp*dt;s.y+=dy/d*s.sp*dt;}}
+  else if(s.k==='l'){s.t-=dt;if(s.t<=0)s.dead=true;}
+  else{s.t+=dt;const k=s.t/s.T;s.x=s.sx+(s.tx-s.sx)*k;s.y=s.sy+(s.ty-s.sy)*k-Math.sin(k*Math.PI)*90*S;if(k>=1){s.dead=true;A.sfx('boom');A.shake(3);booms.push({x:s.tx,y:s.ty,r:0,R:s.R,t:.4,c:s.c});for(const en of ens)if(Math.hypot(en.x-s.tx,en.y-s.ty)<s.R&&!(en.e.stealth&&en.seen<=0))hit(en,s.dmg,s.tw);}}}
+ shots=shots.filter(s=>!s.dead);booms=booms.filter(b=>(b.t-=dt)>0);for(const b of booms)b.r+=(b.R-b.r)*Math.min(1,dt*12);
+ if(waving&&!queue.length&&!ens.length){waving=false;gold+=25+wave*5;A.sfx('level');
+  if(wave>=nWaves()){finish(true);return;}A.toastTip(`✅ Wave ${wave} cleared! +${25+wave*5} gold. Build or upgrade, then start the next wave.`,2600);ui();}
+ if(Math.floor(tt*3)!==Math.floor((tt-dt)*3))ui();}
+function finish(win){if(over)return;over=true;A.timeScale=1;closeMenu();A.$('bar').style.display='none';
+ const sc=kills*15+wave*200+lives*50,c=Math.round(kills/2+(win?50+stI*12+lives*2:wave*6));
+ A.end({win,score:sc,coins:c,stars:win?(lives>=maxLives*.9?3:lives>=maxLives*.5?2:1):0,title:'AI CORE BREACHED',why:'The attackers got through. Match the right tower to each attacker, and upgrade!',stats:[['Waves',endless?wave:wave+'/'+nWaves()],['Stopped',kills],['Core lives',Math.max(0,lives)]]});}
+/* draw */
+function draw(g){if(!L||!path)return;const W=A.W,H=A.H;
+ g.fillStyle='rgba(4,6,16,.35)';g.fillRect(0,0,W,H);
+ g.lineCap='round';g.lineJoin='round';g.beginPath();path.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));
+ g.strokeStyle='rgba(4,6,18,.85)';g.lineWidth=52*S;g.stroke();g.strokeStyle='rgba(160,77,255,.45)';g.lineWidth=56*S;g.globalCompositeOperation='destination-over';g.stroke();g.globalCompositeOperation='source-over';
+ g.strokeStyle='rgba(160,120,255,.45)';g.lineWidth=2;g.setLineDash([12,14]);g.lineDashOffset=-tt*40;g.beginPath();path.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke();g.setLineDash([]);
+ // core
+ const cp=posAt(tot-30*S);const pul=1+Math.sin(tt*4)*.06;const gr=g.createRadialGradient(cp[0],cp[1],2,cp[0],cp[1],40*S*pul);gr.addColorStop(0,'#fff');gr.addColorStop(.4,'#a04dff');gr.addColorStop(1,'rgba(160,77,255,0)');g.fillStyle=gr;g.beginPath();g.arc(cp[0],cp[1],40*S*pul,0,7);g.fill();
+ g.font=`${26*S}px serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('🧠',cp[0],cp[1]);
+ // spots & towers
+ for(const sp of spots){const t=sp.tower,r=25*S;g.beginPath();for(let k=0;k<6;k++){const a=Math.PI/3*k+Math.PI/6;g.lineTo(sp.x+Math.cos(a)*r,sp.y+Math.sin(a)*r);}g.closePath();
+  if(!t){g.fillStyle='rgba(10,16,40,.55)';g.fill();g.strokeStyle=sel===sp?'#ffd24a':'rgba(255,255,255,.3)';g.setLineDash([4,4]);g.lineWidth=2;g.stroke();g.setLineDash([]);g.fillStyle='rgba(255,255,255,.55)';g.font=`700 ${16*S}px Rajdhani`;g.fillText('+',sp.x,sp.y+1);continue;}
+  const d=TW[t.id];g.fillStyle='#0b1128';g.fill();g.strokeStyle=d.c;g.lineWidth=3;g.shadowColor=d.c;g.shadowBlur=10;g.stroke();g.shadowBlur=0;
+  if(sel===sp){g.strokeStyle='rgba(255,255,255,.25)';g.beginPath();g.arc(sp.x,sp.y,d.rng*S*(1+.12*(t.lv-1)),0,7);g.stroke();}
+  g.strokeStyle=d.c;g.lineWidth=5*S;g.beginPath();g.moveTo(sp.x,sp.y);g.lineTo(sp.x+Math.cos(t.ang)*22*S,sp.y+Math.sin(t.ang)*22*S);g.stroke();
+  g.font=`${22*S}px serif`;g.fillText(d.ic,sp.x,sp.y+1);g.fillStyle='#ffd24a';g.font=`900 ${9*S+3}px Orbitron`;g.fillText('★'.repeat(t.lv),sp.x,sp.y+r+8*S);}
+ // enemies
+ for(const en of ens){const hid=en.e.stealth&&en.seen<=0;g.globalAlpha=hid?.18+.08*Math.sin(tt*10):1;const r=en.e.r*S;
+  g.fillStyle=en.e.c;g.globalAlpha*=.35;g.beginPath();g.arc(en.x,en.y,r+6,0,7);g.fill();g.globalAlpha=hid?.25:1;
+  g.fillStyle=en.flash>0?'#fff':'#0a0f22';g.beginPath();g.arc(en.x,en.y,r,0,7);g.fill();g.strokeStyle=en.e.c;g.lineWidth=2.5;g.stroke();
+  if(en.e.armor){g.strokeStyle='#c9b6ff';g.lineWidth=3;g.beginPath();g.arc(en.x,en.y,r+4,-2.4,-.7);g.stroke();}
+  g.font=`${r*1.2}px serif`;g.fillText(en.e.ic,en.x,en.y+1);
+  if(ab.frozen>0){g.fillStyle='rgba(150,220,255,.35)';g.beginPath();g.arc(en.x,en.y,r+3,0,7);g.fill();}
+  if(!hid){const w=r*2.2;g.fillStyle='rgba(0,0,0,.6)';g.fillRect(en.x-w/2,en.y-r-9,w,4);g.fillStyle=en.e.boss?'#ff3b5c':'#2be58f';g.fillRect(en.x-w/2,en.y-r-9,w*en.hp/en.max,4);}
+  g.globalAlpha=1;}
+ // shots
+ for(const s of shots){if(s.k==='b'){g.fillStyle=s.c;g.beginPath();g.arc(s.x,s.y,4*S,0,7);g.fill();}else if(s.k==='l'){g.strokeStyle=s.c;g.lineWidth=5*S*s.t/.15+1;g.shadowColor=s.c;g.shadowBlur=12;g.beginPath();g.moveTo(s.x1,s.y1);g.lineTo(s.x2,s.y2);g.stroke();g.shadowBlur=0;}
+  else{g.fillStyle='#ffd24a';g.beginPath();g.arc(s.x,s.y,7*S,0,7);g.fill();}}
+ for(const b of booms){g.globalAlpha=b.t/.5;g.strokeStyle=b.c;g.lineWidth=b.ring?2:4;g.beginPath();g.arc(b.x,b.y,b.r,0,7);g.stroke();if(!b.ring){g.fillStyle=b.c;g.globalAlpha*=.25;g.fill();}g.globalAlpha=1;}}
+A.init({id:'gd',title:'GUARDRAIL<br>DEFENSE',tag:'Protect the AI core from jailbreakers, injections and a rogue AI.',track:'t4',acc:'#a04dff',music:'epic',stages:STAGES,shop:SHOP,facts:FACTS,
+ how:'<b>Tap a hexagon</b> to build a tower, tap a tower to <b>upgrade</b>. Each attacker has a weakness. Use ⛔ Kill Switch and 🩹 Patch in emergencies. Press <b>START WAVE</b> when ready.',start});
+A.loop(update,draw);
+window.__gd={win:()=>finish(true),get spots(){return spots},get gold(){return gold},set gold(v){gold=v},callWave,get waving(){return waving},get queue(){return queue},get over(){return over},openMenu,TW};
+})();
+</script></body></html>

@@ -1,0 +1,16 @@
+{
+  "name": "gaminghero-build-tools",
+  "private": true,
+  "description": "Rebuilds the bundled 3D files from the readable sources in this folder.",
+  "scripts": {
+    "build:gh3d": "esbuild gh3d-src.js --bundle --minify --format=iife --target=es2019 --outfile=../vendor/gh3d.js",
+    "build:intro3d": "esbuild intro3d-src.js --bundle --minify --format=iife --target=es2019 --legal-comments=none --outfile=../vendor/intro3d.js",
+    "build:bytebeasts": "esbuild bytebeasts-main.js --bundle --minify --format=iife --target=es2019 --outfile=../games/bytebeasts.js",
+    "build": "npm run build:gh3d && npm run build:intro3d && npm run build:bytebeasts",
+    "build:kb": "node build-kb.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2",
+    "three": "0.187.0"
+  }
+}

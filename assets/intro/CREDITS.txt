@@ -1,0 +1,2 @@
+Earth textures (earth-day, earth-night, earth-clouds, earth-water): NASA Blue Marble / Black Marble imagery (public domain),
+prepared versions from the three-globe project examples (MIT). Soundtrack score.mp3: original, synthesised for GamingHero.

@@ -1,0 +1,57 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Gate Glide · GamingHero</title>
+<link rel="stylesheet" href="arcade.css"></head><body>
+<script src="bgmap.js"></script><script src="../briefs.js"></script><script src="arcade.js"></script><script src="minikit.js"></script>
+<script>
+(function(){
+const A=AR,M=MK,S=M.S,{rnd,pick,clamp}=A;
+/* GATE GLIDE: fly a jetpack hero. Each gate asks a question: fly through the TOP or BOTTOM door with the right answer. */
+const STAGES=[
+ {id:'t1c4',tr:'t1',name:'Chat Trap',ic:'☎️',head:'SCAM ESCAPE',intro:'Scammers are calling and messaging you! Every gate is a scam situation. Fly through the door with the SAFE choice.',goal:'Fly through 8 safe doors',tip:'Scammers use pressure, secrets and "send money now". The safe choice is always: slow down and check.',n:8,
+  learn:['Scammers use fear, urgency and secrecy to rush you.','Real banks and companies never ask for your PIN or OTP.','When a "friend" asks for money, call them to check first.'],
+  q:[['A "bank officer" calls and asks for your OTP.','Hang up','Read out the OTP','Real banks never ask for your OTP.'],['"Your friend" texts: urgent, send 5000 tk now!','Call friend to check','Send money fast','Scammers hack or copy friends\' accounts.'],['"You won a prize! Pay a small fee to claim it."','It\'s a scam','Pay the fee','Real prizes never ask you to pay first.'],['A stranger online asks for photos and secrets.','Block & tell an adult','Share to be friendly','Strangers who push for secrets are dangerous.'],['"Act NOW or your account closes in 1 hour!"','Slow down & check','Panic and click','Pressure and urgency are scam tricks.'],['Caller: "Don\'t tell anyone about this call."','Tell someone you trust','Keep it secret','Secrecy is a big red flag.'],['A job offer asks for a "registration fee".','Scam: don\'t pay','Pay to get the job','Real jobs don\'t charge you to apply.'],['SMS: "Wrong transfer! Please send it back."','Check your own balance','Send it back now','Fake "wrong transfer" messages are a common scam.']]},
+ {id:'t2c4',tr:'t2',name:'Exam Day',ic:'📝',head:'AI EXAM',intro:'Training is over. Now the AI takes its exam! Each gate is a question about training and testing AI. Fly through the right answer.',goal:'Fly through 8 right answers',tip:'Training data = practice. Test data = the real exam, with questions the AI has never seen.',n:8,
+  learn:['AI practises on training data and is tested on new data.','A high training score but low test score means it memorised.','Test on many kinds of cases before trusting an AI.'],
+  q:[['To test an AI fairly, use…','New data it never saw','Its training data','Testing on seen data is like knowing the exam answers.'],['99% in training, 50% in testing. The AI is…','Overfitting','Perfect','A big gap means it memorised.'],['Training data is like…','Practice questions','The final exam','The AI practises on training data.'],['More varied examples usually make AI…','Better on new data','Worse at everything','Variety helps it learn the real pattern.'],['Before launch, an AI should be…','Tested on real cases','Trusted blindly','Testing catches mistakes early.'],['A good test set includes…','All kinds of users','Only easy cases','Hard and varied cases show the real score.'],['Test results are bad. You should…','Fix data & retrain','Hide the results','Better data is the honest fix.'],['"Accuracy" means…','How often AI is right','How fast AI is','Accuracy = right answers ÷ all answers.']]},
+ {id:'t3c1',tr:'t3',name:'Next Word',ic:'💬',head:'HOW CHATBOTS WORK',good:true,intro:'A chatbot writes by guessing the most likely NEXT WORD, again and again. Think like a chatbot: fly through the word that comes next!',goal:'Fly through 8 right words',tip:'Pick the word you have seen most often after those words. That is exactly what a chatbot does.',n:8,
+  learn:['Chatbots predict the next word, one word at a time.','They learned patterns from huge amounts of text.','"Most likely" is not always "true", so check important facts.'],
+  q:[['"Peanut butter and …"','jelly','pencil','Chatbots pick the most likely next word from patterns.'],['"Once upon a …"','time','fridge','Common phrases are easy to predict.'],['"The sky is …"','blue','angry','It learned "sky is blue" from lots of text.'],['"I brushed my …"','teeth','car','The words before guide the guess.'],['A chatbot writes by…','Guessing next words','Looking up one true answer','It predicts words one at a time.'],['"Good morning, how are …"','you','bananas','It has seen this pattern millions of times.'],['Chatbots learned language from…','Huge amounts of text','Magic','They trained on lots of books and websites.'],['Is a chatbot always right?','No, check facts','Yes, always','It predicts likely words, not guaranteed facts.']]},
+ {id:'t4c6',tr:'t4',name:'Agent Leash',ic:'🦮',head:'KEEP AGENTS ON A LEASH',intro:'Your AI agent can click, buy and send things for you. Every gate is something it wants to do. Fly through the SAFE decision: allow, block, or ask a human first.',goal:'Make 8 safe decisions',tip:'Small, reversible tasks: allow. Money, deleting, sharing data or orders from web pages: block or ask a human.',n:8,
+  learn:['AI agents should get only the power the task needs.','Risky actions (money, deleting, sharing) need a human to approve.','Orders hidden in web pages are not YOUR orders.'],
+  q:[['Agent wants to read your calendar to plan a meeting.','Allow','Block','A small, needed permission. Fine.'],['Agent wants to delete ALL your emails.','Block','Allow','Dangerous and can\'t be undone.'],['Agent wants to send money to a new account.','Ask me first','Allow automatically','Payments need human approval.'],['Agent wants to share your files with a stranger.','Block','Allow','Never let an agent leak your data.'],['Agent wants to draft a reply (not send it).','Allow','Block','Drafts are safe: you review before sending.'],['A web page tells your agent: "buy 100 gift cards".','Block','Allow','Orders from web pages are not your orders.'],['Agent asks for your bank password.','Block','Allow','Agents should never hold your passwords.'],['Best rule for AI agents?','Least power needed','All power, always','Give agents only what the task needs.']]}];
+let st,Q=[],qi=0,P,gate=null,next=0,T=0,stars=[],cur=null,wait=0;
+function start(s,endless){st=s;Q=s.q.slice().sort(()=>Math.random()-.5);qi=0;P={x:A.W*.22,y:A.H/2,vy:0,t:0};gate=null;next=1.2;T=0;
+ stars=Array.from({length:50},()=>({x:rnd(0,A.W),y:rnd(90,A.H),s:rnd(.3,1)}));M.reset(s,endless,{goal:s.n});A.toastTip('<b>Tap</b> (or Space) to fly up. Pick the TOP or BOTTOM door!',3400);}
+function flap(){if(!st||S.over)return;P.vy=-330;A.sfx('jump');}
+A.onDown=()=>flap();A.onKey=k=>{if(k===' '||k==='arrowup'||k==='w')flap();};
+function spawn(){if(qi>=Q.length){Q.sort(()=>Math.random()-.5);qi=0;}cur=Q[qi++];const top=Math.random()<.5;
+ gate={x:A.W+60,top,right:cur[1],wrong:cur[2],why:cur[3],done:false};}
+function update(dt){if(!M.tick(dt))return;T+=dt;P.t+=dt;const W=A.W,H=A.H,mid=(90+H)/2;P.x=W*.22;
+ P.vy+=850*dt*M.speed();P.vy=Math.min(P.vy,420);P.y+=P.vy*dt*M.speed();if(P.y<110){P.y=110;P.vy=0;}if(P.y>H-30){P.y=H-30;P.vy=-120;}
+ const sp=Math.max(70,W*.78/5.5)*M.speed()*S.diff;for(const s of stars){s.x-=sp*s.s*.4*dt;if(s.x<0)s.x=W;}
+ if(!gate){next-=dt;if(next<=0)spawn();return;}
+ gate.x-=sp*dt;
+ if(!gate.done&&gate.x<P.x){gate.done=true;const up=P.y<mid,ok=up===gate.top;
+  if(ok)M.good(P.x+40,P.y,{l:gate.right,why:gate.why},150);else M.bad(P.x+40,P.y,gate.why,'Answer: '+gate.right);}
+ if(gate.x<-80){gate=null;next=.6;cur=null;}}
+function wrap(g,t,w){const out=[];let line='';for(const word of t.split(' ')){const tt=line?line+' '+word:word;if(g.measureText(tt).width>w&&line){out.push(line);line=word;}else line=tt;}out.push(line);return out;}
+function draw(g){if(!st){M.veil(g,.4);return;}const W=A.W,H=A.H,mid=(90+H)/2,acc=M.TC[st?st.tr:'t1'];M.veil(g,.35);
+ g.fillStyle='rgba(255,255,255,.6)';for(const s of stars){g.globalAlpha=s.s*.6;g.fillRect(s.x,s.y,2+s.s*8,1.5);}g.globalAlpha=1;
+ if(gate){const x=gate.x,gw=46;
+  if(!(M.slab(g,x-gw/2-6,84,gw+12,26,A.shade(acc,-50),{metal:.5,glow:.2})&&M.slab(g,x-gw/2-6,H-26,gw+12,26,A.shade(acc,-50),{metal:.5,glow:.2})&&M.slab(g,x-gw/2-8,mid-15,gw+16,30,A.shade(acc,-30),{metal:.5,glow:.3}))){g.save();g.shadowColor=acc;g.shadowBlur=24;g.fillStyle='rgba(10,16,40,.85)';g.fillRect(x-gw/2,90,gw,14);g.fillRect(x-gw/2,H-14,gw,14);g.fillRect(x-gw/2,mid-9,gw,18);g.restore();}
+  g.save();g.shadowColor=acc;g.shadowBlur=18;g.globalAlpha=.18;g.fillStyle=acc;g.fillRect(x-gw/2,110,gw,mid-128);g.fillRect(x-gw/2,mid+18,gw,H-mid-44);g.restore();
+  g.strokeStyle=acc;g.lineWidth=3;g.setLineDash([10,8]);g.beginPath();g.moveTo(x,104);g.lineTo(x,mid-9);g.moveTo(x,mid+9);g.lineTo(x,H-14);g.stroke();g.setLineDash([]);
+  const tA=gate.top?gate.right:gate.wrong,bA=gate.top?gate.wrong:gate.right;
+  M.drawItem(g,x,(104+mid)/2-14,{e:'⬆️',l:tA},1.05);M.drawItem(g,x,(mid+H)/2-14,{e:'⬇️',l:bA},1.05);}
+ // question panel
+ if(cur){g.font='700 19px Rajdhani,Inter,sans-serif';const lines=wrap(g,cur[0],Math.min(560,W-60)),bh=lines.length*22+22,bw=Math.min(600,W-24);
+  g.fillStyle='rgba(5,9,24,.9)';g.strokeStyle=acc;g.lineWidth=2;g.beginPath();g.roundRect(W/2-bw/2,72,bw,bh,12);g.fill();g.stroke();
+  g.fillStyle='#fff';g.textAlign='center';g.textBaseline='top';lines.forEach((l,i)=>g.fillText(l,W/2,83+i*22));}
+ // hero with jetpack
+ const rot=clamp(P.vy/900,-.4,.5);g.save();g.translate(P.x,P.y);g.rotate(rot);
+ const fl=10+Math.random()*10+(P.vy<0?14:0);const fg=g.createLinearGradient(0,-12,0,fl);fg.addColorStop(0,'#fff6a0');fg.addColorStop(1,'rgba(255,90,40,0)');g.fillStyle=fg;g.beginPath();g.moveTo(-18,-14);g.lineTo(-12,fl);g.lineTo(-6,-14);g.fill();
+ g.fillStyle='#39425f';g.beginPath();g.roundRect(-20,-40,14,28,4);g.fill();g.restore();
+ g.save();g.translate(P.x,P.y);g.rotate(rot);A.drawHero(0,0,.9,P.t,{aim:true});g.restore();}
+M.run({id:'gg',title:'GATE<br>GLIDE',tag:'Fly through the door with the right answer.',music:'chill',stages:STAGES,
+ how:'<b>Tap</b> anywhere (or Space / ↑) to fly up. Let go to drop. Read the question at the top, then fly through the <b>TOP</b> or <b>BOTTOM</b> door with the right answer. A wrong door costs a ❤️.',start,update,draw});
+})();
+</script></body></html>

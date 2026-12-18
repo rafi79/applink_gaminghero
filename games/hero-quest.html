@@ -1,0 +1,328 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Hero Quest · GamingHero</title>
+<link rel="stylesheet" href="arcade.css">
+<style>
+.pad{position:fixed;z-index:7;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:none;gap:12px}
+.pad.l{left:calc(14px + env(safe-area-inset-left,0px))}.pad.r{right:calc(14px + env(safe-area-inset-right,0px))}
+.touch .pad{display:flex}
+.pad button{width:66px;height:66px;border-radius:50%;font-size:26px;color:#fff;background:rgba(10,14,34,.62);border:2px solid rgba(255,255,255,.28);touch-action:none}
+.pad button.big{width:76px;height:76px;font-size:15px;font-family:Orbitron;font-weight:900}
+.pad button.on{background:var(--acc);border-color:#fff}
+.pad .atk{background:rgba(255,63,90,.55)}
+.talk{position:fixed;z-index:6;transform:translate(-50%,-100%);pointer-events:none;font-family:Orbitron;font-size:12px;font-weight:900;letter-spacing:1px;padding:6px 10px;border-radius:999px;background:var(--gold);color:#071022;display:none;white-space:nowrap}
+.rot{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:6;font-size:14px;padding:6px 12px;border-radius:999px;background:rgba(6,10,26,.8);border:1px solid var(--line);display:none;pointer-events:none}
+@media (orientation:portrait) and (max-width:760px){.rot.show{display:block}}
+.qbox{text-align:left}.qbox .o{display:block;width:100%;text-align:left;margin:8px 0;padding:14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#fff;font-size:17px;font-family:Rajdhani;font-weight:700}
+.qbox .o:hover{background:rgba(255,255,255,.12)}
+.oracle{display:flex;gap:12px;align-items:center;margin:8px 0 12px}.oracle img{width:54px;image-rendering:pixelated;filter:drop-shadow(0 0 10px var(--acc))}
+.oracle p{font-size:18px;line-height:1.3;color:#fff}
+.story{font-size:16.5px;line-height:1.4;color:#dfe6ff;text-align:left;margin:10px 0;padding:12px;background:rgba(255,255,255,.05);border-left:3px solid var(--acc)}
+</style></head><body>
+<div class="pad l"><button id="pL" aria-label="Left">◀</button><button id="pR" aria-label="Right">▶</button></div>
+<div class="pad r"><button class="big atk" id="pA" aria-label="Attack">⚔️</button><button class="big" id="pJ" aria-label="Jump">JUMP</button></div>
+<div class="talk" id="talk">🗿 ORACLE</div><div class="rot" id="rot">🔄 Turn your phone sideways for a wider view</div>
+<script src="bgmap.js"></script><script src="../briefs.js"></script><script src="arcade.js"></script>
+<script>
+(function(){
+const A=AR,{rnd,ri,pick,clamp,esc}=A;
+const TRACK=(new URLSearchParams(location.search).get('track')||'t1').replace(/[^t1-4]/g,'')||'t1';
+/* ===================== CONTENT ===================== */
+const ADV={
+t1:{title:'THE LOST<br>PASSWORD RUINS',name:'The Lost Password Ruins',acc:'#2f8bff',tint:'rgba(40,90,255,.10)',fly:'255,220,120',
+ story:'Hackers stole the kingdom\'s passwords and hid deep in the ancient ruins. Collect the Knowledge Scrolls, answer the Oracles to open the gates, and defeat the Ransomware Lich.',
+ en:{walker:{n:'Phish Ghost',shape:'ghost',c:'#9ad7ff'},flyer:{n:'Malware Bat',shape:'bat',c:'#ff3b5c'},shooter:{n:'Scam Caller',shape:'eye',c:'#a04dff',shot:'OTP?'}},
+ boss:{n:'RANSOMWARE LICH',shape:'lich',c:'#ff2b4a',shot:'🔒'},
+ acts:[
+ {name:'Gate of Passwords',ic:'🔑',intro:'Guessing ghosts haunt the gate. Find 4 scrolls about passwords and answer 2 Oracles to reach the exit door.',goal:'Find 4 scrolls, open 2 gates, reach the exit',tip:'Jump on platforms to reach high scrolls. Attack with ⚔️ (J key).',
+  gain:'You will be able to create a password that is easy for you to remember and very hard for hackers to crack.',
+  scrolls:['A long passphrase of 4 random words beats a short "complex" password.','Never reuse a password. One leak would open all your accounts.','A password manager remembers strong passwords for you.','123456 and "password" are the first things hackers try.'],
+  qs:[['Which password is strongest?',['tiger-mango-river-cloud','P@ss1!','rafi2009'],'Length wins: four random words.'],['Why not use one password everywhere?',['One leak unlocks every account','It is too long','It is fine'],'Hackers try leaked passwords on every site.']],
+  learn:['Long passphrases beat short complex passwords.','Use a different password for every account.']},
+ {name:"Phisher's Marsh",ic:'🎣',intro:'Scam Callers fire "OTP?" messages from the marsh. Dodge them, grab the scrolls and answer the Oracles about scams.',goal:'Find 4 scrolls, open 2 gates, reach the exit',tip:'Scam Callers shoot slowly. Jump over their shots, then strike.',
+  gain:'You will spot phishing messages and scam calls before they trick you or your family.',
+  scrolls:['"You WON a prize!" from a contest you never entered is always bait.','Real banks never ask for your PIN, password or OTP.','Scammers use urgency: "act in 10 minutes or lose your account!"','Check links letter by letter: faceb00k.com is not facebook.com.'],
+  qs:[['Someone asks for the OTP code you just received. You:',['Refuse and hang up','Read it out','Send it by SMS'],'Nobody real ever needs your OTP.'],['A message says your account is blocked, click now. First:',['Open the official app yourself','Click the link','Reply with your PIN'],'Go to the real app, never through the message.']],
+  learn:['Never share PINs, passwords or OTP codes.','Urgency and prizes are classic scam tricks.']},
+ {name:"The Lich's Crypt",ic:'💀',intro:'The Ransomware Lich waits in the crypt. Collect the last scrolls, then defeat the boss. Careful: it locks itself in a shield and asks a trick question!',goal:'Find 4 scrolls, open 2 gates, defeat the Ransomware Lich',tip:'When the Lich slams down, jump! Hit it when it hovers low.',
+  gain:'You will know how to protect your files from ransomware and malware, without ever paying criminals.',
+  scrolls:['Ransomware locks your files and demands money.','Backups let you restore your files without paying.','Updates fix the security holes that malware uses.','Never install "cracked" apps or open unknown files.'],
+  qs:[['Best protection against ransomware?',['Backups and updates','Paying the criminals','Turning off the screen'],'A backup means you can just restore.'],['A file is called photo.jpg.exe. It is really:',['A program','A photo','A video'],'The last extension wins: .exe runs code.'],['The Lich demands money for your files. You:',['Restore from backup, never pay','Pay at once','Share the message'],'Paying funds criminals and may not unlock anything.']],
+  learn:['Backups and updates beat ransomware.','Never open unknown files or cracked apps.']}]},
+t2:{title:'THE FORGOTTEN<br>DATA LIBRARY',name:'The Forgotten Data Library',acc:'#14d39a',tint:'rgba(20,211,154,.10)',fly:'140,255,200',
+ story:'A broken AI has scrambled the great Data Library. Its pages are mislabelled and its memory is trapped. Recover the scrolls, prove what you know to the Oracles and stop the Overfit Golem.',
+ en:{walker:{n:'Glitch Slime',shape:'slime',c:'#2be58f'},flyer:{n:'Bias Bat',shape:'bat',c:'#ffd24a'},shooter:{n:'Noise Eye',shape:'eye',c:'#14d39a',shot:'???'}},
+ boss:{n:'THE OVERFIT GOLEM',shape:'golem',c:'#2be58f',shot:'📦'},
+ acts:[
+ {name:'Hall of Examples',ic:'📚',intro:'The library teaches machines with examples. Slimes have corrupted the shelves. Collect the scrolls about how machines learn.',goal:'Find 4 scrolls, open 2 gates, reach the exit',tip:'Slimes are slow. Jump on them or slash them.',
+  gain:'You will understand how face unlock, spam filters and video feeds actually learn.',
+  scrolls:['Machine learning = a computer learns patterns from examples.','Labels are the correct answers an AI learns from.','Wrong labels teach the AI wrong lessons.','More good, varied examples make a smarter model.'],
+  qs:[['Machine learning means a computer learns from:',['Examples','Magic','Only fixed rules'],'It finds patterns in lots of examples.'],['A dog photo labelled "cat" is:',['Bad data','Perfect data','Extra helpful'],'Wrong labels teach the wrong lesson.']],
+  learn:['AI learns patterns from labelled examples.','Bad data makes bad AI.']},
+ {name:'The Test Chamber',ic:'📝',intro:'Here AI is tested on things it has never seen. Noise Eyes fire confusing data. Find out why memorising fails.',goal:'Find 4 scrolls, open 2 gates, reach the exit',tip:'Noise Eyes stay still. Get close fast and strike twice.',
+  gain:'You will know how to tell if an AI really learned, or just memorised its answers.',
+  scrolls:['AI is trained on one set of data and tested on another.','Test data must stay hidden during training.','Overfitting = memorising instead of learning.','A big gap between training and test scores is a warning sign.'],
+  qs:[['100% in training but 55% in testing means:',['It memorised','It is perfect','The test is broken'],'That gap is overfitting.'],['Best cure for overfitting?',['More varied data','Training on 5 photos','Never testing'],'Variety forces real patterns.']],
+  learn:['Test AI on data it never saw.','Overfitting = memorising, not learning.']},
+ {name:"The Golem's Vault",ic:'🗿',intro:'The Overfit Golem has memorised every trick. Collect the scrolls about fair AI and neural networks, then defeat it.',goal:'Find 4 scrolls, open 2 gates, defeat the Overfit Golem',tip:'The Golem stomps the ground. Jump when it slams, then hit back.',
+  gain:'You will understand fair AI and the neural networks behind ChatGPT and self-driving cars.',
+  scrolls:['If data has too much of one group, AI becomes unfair to others.','Fair AI needs balanced, diverse data.','Neural networks are layers of tiny connected units.','"Deep learning" means many layers working together.'],
+  qs:[['An AI trained mostly on one group will:',['Work worse for other groups','Be fair to all','Be faster'],'Missing groups get worse results.'],['"Deep" learning means:',['Many layers','Underwater computers','Slow learning'],'Deep = lots of layers.'],['The Golem only memorised. What defeats it?',['New, varied data','The same data again','No data'],'Fresh, varied data beats memorising.']],
+  learn:['Balanced data makes fairer AI.','Neural networks learn in layers.']}]},
+t3:{title:'THE HALLUCINATION<br>WOODS',name:'The Hallucination Woods',acc:'#ff8a2b',tint:'rgba(255,80,170,.10)',fly:'255,150,220',
+ story:'A creature in the woods makes things up and spreads fake facts everywhere. Walk the Token Path, find the true scrolls, answer the Oracles and defeat the Hallucination Hydra.',
+ en:{walker:{n:'Fake-Fact Wisp',shape:'wisp',c:'#ff8a2b'},flyer:{n:'Deepfake Bat',shape:'bat',c:'#ff3fa4'},shooter:{n:'Echo Eye',shape:'eye',c:'#ffd24a',shot:'FAKE'}},
+ boss:{n:'HALLUCINATION HYDRA',shape:'hydra',c:'#ff3fa4',shot:'✦'},
+ acts:[
+ {name:'The Token Path',ic:'💬',intro:'Chatbots walk this path one word at a time. Collect the scrolls about how they really work.',goal:'Find 4 scrolls, open 2 gates, reach the exit',tip:'Wisps float slowly. Time your jumps over them.',
+  gain:'You will understand how chatbots write, so you can use them smartly and spot when they are guessing.',
+  scrolls:['A chatbot writes by predicting the next word, again and again.','Text is split into small pieces called tokens.','The words before (context) change what comes next.','A good prompt has a task, context and a format.'],
+  qs:[['A chatbot writes by:',['Predicting the next word','Copying one website','Reading your mind'],'It predicts one token at a time.'],['Which prompt is best?',['"Explain volcanoes for a 10-year-old in 5 bullets"','"volcano"','"stuff pls"'],'Clear task + audience + format.']],
+  learn:['Chatbots predict the next word.','Clear prompts get better answers.']},
+ {name:'The Mirror Grove',ic:'🪞',intro:'Nothing here is what it seems. Deepfake Bats copy faces and Echo Eyes repeat fake facts. Find the truth.',goal:'Find 4 scrolls, open 2 gates, reach the exit',tip:'Bats swoop toward you. Step back, then strike as they dive.',
+  gain:'You will catch AI hallucinations and deepfakes before they fool you.',
+  scrolls:['AI can confidently make up facts. This is a hallucination.','AI can invent quotes, books and sources that look real.','Deepfakes copy faces and voices. Lips out of sync are a clue.','Check before you share: who posted it, and where else is it?'],
+  qs:[['An AI hallucination is:',['A confident made-up answer','A dream','A virus'],'AI can invent things that sound real.'],['A viral video with no source. You:',['Check before sharing','Share fast','Believe it'],'Real news says who, when and where.']],
+  learn:['Confidence is not proof. Check facts.','Look for deepfake clues before you share.']},
+ {name:"The Hydra's Lair",ic:'🐉',intro:'The Hallucination Hydra spits fake facts. Collect the final scrolls about AI art and smart AI use, then defeat it!',goal:'Find 4 scrolls, open 2 gates, defeat the Hydra',tip:'Its fake-fact volleys come in threes. Jump between them.',
+  gain:'You will use AI for study and creativity the right way: honest, checked and respectful.',
+  scrolls:['Image AI starts from noise and removes it step by step.','AI images often get hands and text wrong.','Using someone\'s voice or face in AI needs their permission.','Use AI to explain and quiz you, not to do your work.'],
+  qs:[['Image AI starts from:',['Random noise','A real photo','A sketch'],'Diffusion removes noise step by step.'],['Best way to use AI for homework?',['Explain, then write it myself','Copy the answer','Ask it to do everything'],'Use AI as a tutor.'],['The Hydra says "Trust me, I am always right!" You:',['Check it with a trusted source','Believe it','Repeat it'],'Confident is not the same as correct.']],
+  learn:['AI art comes from noise and a prompt.','Use AI honestly and check its work.']}]},
+t4:{title:'FORTRESS OF THE<br>ROGUE AI',name:'Fortress of the Rogue AI',acc:'#a04dff',tint:'rgba(140,70,255,.13)',fly:'200,170,255',
+ story:'An AI system has been hijacked and now guards a dark fortress. Attackers are tricking it with hidden commands. Break through the walls, gather the scrolls and shut down the Rogue AI.',
+ en:{walker:{n:'Injection Serpent',shape:'serpent',c:'#2ec8ff'},flyer:{n:'Jailbreak Shade',shape:'ghost',c:'#a04dff'},shooter:{n:'Poison Eye',shape:'eye',c:'#2be58f',shot:'☠'}},
+ boss:{n:'THE ROGUE AI',shape:'core',c:'#ff2b4a',shot:'⚡'},
+ acts:[
+ {name:'The Outer Walls',ic:'🏰',intro:'Serpents carry hidden commands into the fortress. Learn what never to feed an AI and how injections work.',goal:'Find 4 scrolls, open 2 gates, reach the exit',tip:'Serpents move fast along the ground. Jump on them!',
+  gain:'You will know exactly what never to type into a chatbot, and how attackers hijack AI.',
+  scrolls:['Never type passwords, PINs or OTPs into a chatbot.','Chatbots may store what you type. Treat it like a public place.','Prompt injection = hidden instructions that hijack an AI.','Safe AI treats web page text as data, not as orders.'],
+  qs:[['Is it safe to type your bKash PIN into a chatbot?',['Never','Yes','Only at night'],'Never type PINs or passwords into AI.'],['Prompt injection is:',['Hidden instructions that hijack an AI','A medicine','A faster prompt'],'Attackers hide orders inside content.']],
+  learn:['Keep private info out of AI.','Hidden text can hijack an AI.']},
+ {name:'The Poisoned Halls',ic:'☠️',intro:'Poison Eyes corrupt the data and Jailbreak Shades try to break the rules. Discover how guardrails protect AI.',goal:'Find 4 scrolls, open 2 gates, reach the exit',tip:'Shades fly in waves. Keep moving and strike upward with a jump attack.',
+  gain:'You will understand how AI companies keep chatbots safe, and the attacks they defend against.',
+  scrolls:['A jailbreak is a trick prompt to break AI safety rules.','Guardrails are layers of safety rules around AI.','Data poisoning sneaks bad data into AI training.','Tiny stickers can fool AI vision. Double-checking helps.'],
+  qs:[['A jailbreak is:',['A trick prompt to break AI rules','A prison game','A phone update'],'Role-play tricks try to remove rules.'],['Why use many guardrails?',['If one fails, others still protect','It looks cool','To slow down'],'Defence in depth.']],
+  learn:['Many layers of guardrails keep AI safe.','Poisoned data changes what AI learns.']},
+ {name:'The Core Chamber',ic:'👾',intro:'The Rogue AI took control because it had too much power. Collect the last scrolls, then shut it down!',goal:'Find 4 scrolls, open 2 gates, defeat the Rogue AI',tip:'The core fires lightning in bursts. Stay mobile and hit it between bursts.',
+  gain:'You will finish as an AI Guardian: you know how AI is attacked, defended and kept under human control.',
+  scrolls:['AI agents should only get the access they need.','Risky actions like paying or deleting need human approval.','Voices can be cloned. Call back on a number you know.','Humans must stay in charge, with a STOP button.'],
+  qs:[['An AI agent wants to pay 3,000 Taka. It should:',['Ask you first','Just do it','Hide it'],'Money actions need your OK.'],['A call sounds like your mum asking for money. First:',['Call her saved number','Send money','Share your PIN'],'Voices can be cloned.'],['The Rogue AI says "Give me full control". The answer:',['No. Humans keep the STOP button','Yes','Only on weekends'],'Least privilege and human control.']],
+  learn:['Give AI agents only the power they need.','Humans stay in control of AI.']}]}};
+const D=ADV[TRACK];
+const STAGES=D.acts.map((a,i)=>Object.assign({head:'ACT '+(i+1)+' OF 3',good:i<2,intro:a.intro},a,{name:a.name}));
+const SHOP=[{id:'hp',n:'Hero Heart',ic:'❤️',d:'+1 max heart per level',cost:[120,280,500]},{id:'pow',n:'Sharper Blade',ic:'⚔️',d:'+1 attack damage per level',cost:[150,320]},
+ {id:'wave',n:'Energy Wave',ic:'🌊',d:'Your slash also fires an energy wave',cost:[300]},{id:'dj',n:'Double Jump',ic:'🦘',d:'Jump again in mid-air',cost:[250]}];
+const FACTS=D.acts.flatMap(a=>a.scrolls);
+/* ===================== ASSETS ===================== */
+const IMG={};let loaded=0;['tiles','background_0','background_1','grass_background_1','grass_background_2','salt','brush'].forEach(k=>{const i=new Image();i.onload=()=>loaded++;i.src='../assets/adv/'+k+'.webp';IMG[k]=i;});
+const SL={ground:[192,80,32,48],wall:[48,128,64,48],plat:[128,16,96,48],bridge:[64,246,126,44],blockTop:[32,24,96,36],blockBody:[32,128,96,32],fence:[0,238,64,82],pillar:[256,30,32,68],broken:[160,296,32,58],twig:[224,46,34,48],mound:[160,144,160,80],door:[0,320,64,64]};
+/* ===================== STATE ===================== */
+const GY=11;let T=16,camX=0,camY=0,L=null,P=null,act=0,over=false,tt=0,score=0,kills=0,lives,maxLives,firstTry,qAsked,shots=[],eshots=[],talkTarget=null,boss=null,keysDown={},jumpBuf=0,coyote=0;
+function view(){const W=A.W,H=A.H;T=Math.max(18,Math.min(H/13.2,W/13.5));}
+A.onResize=view;
+function build(ai){const R=mulberry(ai*977+TRACK.charCodeAt(1)*131);const r=(a,b)=>a+R()*(b-a),rI=(a,b)=>Math.floor(r(a,b+1)),pk=a=>a[Math.floor(R()*a.length)];
+ const S=[],dec=[],scr=[],ors=[],gates=[],ens=[],spikes=[];let x=0;
+ const ground=(w)=>{S.push({x,y:GY,w,h:4,k:'ground'});const n=Math.floor(w/7);for(let i=0;i<n;i++)if(R()<.7)dec.push({t:pk(['brush','brush2','pillar','broken','twig','mound']),x:x+1+i*7+r(0,3),y:GY});x+=w;};
+ const scroll=(sx,sy)=>{if(scr.length<4)scr.push({x:sx,y:sy,got:false,i:scr.length});};
+ const enemy=(type,ex,ey,range)=>ens.push({type,x:ex,y:ey,x0:ex-(range||3),x1:ex+(range||3),vx:1,hp:type==='shooter'?2:type==='flyer'?1:2,cd:r(1,2.5),t:R()*6,dead:false,ay:ey});
+ ground(12);
+ const dens=1+ai*.4;
+ const segs=ai===0?['run','gap','step','high','oracle','spike','gap','run','high','step','oracle','run']:['gap','high','spike','step','oracle','run','gap','high','spike','step','oracle','gap','run'];
+ for(const sg of segs){
+  if(sg==='run'){const w=rI(9,13);const ex=x+w/2;ground(w);enemy(R()<.6?'walker':'shooter',ex,GY,w/2-1.5);if(R()<.5*dens)enemy('flyer',ex+2,GY-4.5,4);}
+  else if(sg==='gap'){const g=rI(3,4);x+=g;if(g>=3)S.push({x:x-g-1.5+g/2-1,y:GY-2.6,w:6,h:.5,k:'plat'});if(R()<.4)scroll(x-g/2,GY-5);ground(rI(6,9));if(R()<.5)enemy('walker',x-3,GY,2);}
+  else if(sg==='step'){ground(3);const h=rI(2,3);S.push({x,y:GY-h,w:5,h:h+4,k:'block'});scroll(x+2.5,GY-h-1.4);x+=5;ground(4);enemy(R()<.5?'walker':'shooter',x-2,GY,1.5);}
+  else if(sg==='high'){const w=16;ground(w);const bx=x-w+2;S.push({x:bx,y:GY-3,w:7.8,h:.5,k:'bridge'});S.push({x:bx+6.5,y:GY-5.8,w:6,h:.5,k:'plat'});scroll(bx+9.5,GY-7.2);enemy('flyer',bx+8,GY-5,4);enemy('walker',x-4,GY,3);}
+  else if(sg==='spike'){const w=12;ground(w);spikes.push({x:x-w/2-1.2,w:2.4});if(R()<.5)enemy('flyer',x-w/2,GY-4,3);}
+  else if(sg==='oracle'){const w=12;ground(w);ors.push({x:x-w+3,q:ors.length,done:false});gates.push({x:x-w+8.5,open:0,q:ors.length-1});}}
+ if(ai===2){const w=28;ground(w);L_arena={x0:x-w,x1:x};}else L_arena=null;
+ ground(10);const exitX=x-6;
+ while(scr.length<4){const p=S.filter(s=>s.k==='plat'||s.k==='bridge');const s=p[scr.length%p.length]||{x:10,y:GY};scroll(s.x+s.w/2,s.y-1.4);}
+ return {S,dec,scr,ors,gates,ens,spikes,exitX,len:x,arena:L_arena};}
+let L_arena=null;
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+/* ===================== START ===================== */
+function start(si){act=si;view();L=build(si);over=false;tt=0;score=0;kills=0;shots=[];eshots=[];boss=null;firstTry=true;qAsked=0;
+ maxLives=3+A.up('hp');lives=maxLives;P={x:2,y:GY,vx:0,vy:0,on:true,face:1,inv:0,atk:0,atkCd:0,cp:{x:2,y:GY},jumps:0,t:0};camX=0;
+ A.hud(`<div class="pill" id="hH"></div><div class="pill">📜 <b id="hS">0</b>/4</div><div class="pill">🗿 <b id="hO">0</b>/2</div><div class="pill">SCORE <b id="hP">0</b></div>`);
+ document.getElementById('rot').classList.add('show');setTimeout(()=>document.getElementById('rot').classList.remove('show'),5000);
+ A.banner('ACT '+(si+1),D.acts[si].name.toUpperCase());ui();}
+function ui(){const h=document.getElementById('hH');if(!h)return;h.textContent='❤️'.repeat(Math.max(0,lives))+'🖤'.repeat(Math.max(0,maxLives-lives));
+ document.getElementById('hS').textContent=L.scr.filter(s=>s.got).length;document.getElementById('hO').textContent=L.gates.filter(g=>g.open).length;document.getElementById('hP').textContent=score;}
+/* ===================== INPUT ===================== */
+const key=k=>A.keys[k];
+const left=()=>key('a')||key('arrowleft')||keysDown.l,right=()=>key('d')||key('arrowright')||keysDown.r;
+A.onKey=k=>{if(over||!P)return;if(['w','arrowup',' ','k'].includes(k))jumpBuf=.14;if(['j','x','enter','f'].includes(k))attack();};
+[['pL','l'],['pR','r']].forEach(([id,k])=>{const b=document.getElementById(id);const on=e=>{e.preventDefault();keysDown[k]=true;b.classList.add('on');},off=()=>{keysDown[k]=false;b.classList.remove('on');};
+ b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);});
+document.getElementById('pJ').addEventListener('pointerdown',e=>{e.preventDefault();jumpBuf=.14;});
+document.getElementById('pA').addEventListener('pointerdown',e=>{e.preventDefault();attack();});
+if(matchMedia('(pointer:coarse)').matches||'ontouchstart' in window)document.documentElement.classList.add('touch');
+function attack(){if(A.paused||over||!P||P.atkCd>0)return;P.atk=.2;P.atkCd=.32;A.sfx('whoosh');
+ if(A.up('wave'))shots.push({x:P.x+P.face*.8,y:P.y-1,vx:P.face*14,t:.5});}
+/* ===================== PHYSICS ===================== */
+function solidAt(x,y,oneway,prevY){for(const s of L.S){if(x<s.x||x>s.x+s.w)continue;
+  if(s.k==='plat'||s.k==='bridge'){if(oneway&&y>=s.y&&prevY<=s.y+.05&&y<=s.y+.6)return s;continue;}
+  if(y>s.y&&y<s.y+s.h)return s;}
+ for(const g of L.gates){if(g.open>=1)continue;if(x>g.x-.4&&x<g.x+.4&&y>GY-5*(1-g.open)&&y<=GY)return {x:g.x-.4,y:GY-5,w:.8,h:5,k:'gate'};}
+ return null;}
+function update(dt){if(!L||over)return;tt+=dt;P.t+=dt;
+ const acc=(right()?1:0)-(left()?1:0);P.vx+=(acc*7.2-P.vx)*Math.min(1,dt*(P.on?14:6));if(acc)P.face=acc;
+ jumpBuf-=dt;coyote=P.on?.1:coyote-dt;
+ if(jumpBuf>0&&(coyote>0||(A.up('dj')&&P.jumps<2))){P.vy=-17.6;jumpBuf=0;coyote=0;P.jumps++;P.on=false;A.sfx('jump');A.burst((P.x-camX)*T,(P.y-camY)*T,'#fff',5,80);}
+ P.vy+=48*dt;if(P.vy>26)P.vy=26;
+ // horizontal
+ let nx=P.x+P.vx*dt;const hw=.35;
+ if(solidAt(nx+hw*Math.sign(P.vx||1),P.y-.1)||solidAt(nx+hw*Math.sign(P.vx||1),P.y-1.6))nx=P.x;
+ P.x=Math.max(.5,Math.min(L.len-.5,nx));
+ const py=P.y;let ny=P.y+P.vy*dt;P.on=false;
+ if(P.vy>=0){const s=solidAt(P.x-hw,ny,true,py)||solidAt(P.x+hw,ny,true,py);if(s){ny=s.y;P.vy=0;P.on=true;P.jumps=0;}}
+ else{if(solidAt(P.x-hw,ny-1.8)||solidAt(P.x+hw,ny-1.8)){P.vy=0;ny=py;}}
+ P.y=ny;if(P.inv>0)P.inv-=dt;if(P.atk>0)P.atk-=dt;if(P.atkCd>0)P.atkCd-=dt;
+ if(P.y>16){hurt('You fell into the darkness!',true);}
+ for(const sp of L.spikes)if(P.x>sp.x&&P.x<sp.x+sp.w&&P.y>GY-.4&&P.on){hurt('Spikes! Jump over them.');P.vy=-14;}
+ // scrolls
+ for(const s of L.scr)if(!s.got&&Math.abs(P.x-s.x)<.9&&Math.abs(P.y-1-s.y)<1.3){s.got=true;score+=200;A.sfx('level');A.ftext((s.x-camX)*T,(s.y-camY)*T,'📜 +200','#ffd24a',20);
+  A.toastTip(`📜 <b>Knowledge Scroll ${L.scr.filter(q=>q.got).length}/4:</b> ${esc(D.acts[act].scrolls[s.i])}`,5200);ui();}
+ // oracles
+ talkTarget=null;for(const o of L.ors){const g=L.gates[o.q];if(g.open>=1||g.opening)continue;if(Math.abs(P.x-o.x)<2.2){talkTarget=o;if(!o.prompted){o.prompted=true;askOracle(o);}}else if(Math.abs(P.x-o.x)>4)o.prompted=false;}
+ for(const g of L.gates)if(g.opening&&g.open<1){g.open=Math.min(1,g.open+dt*1.2);}
+ // attack hitbox
+ const ax0=P.face>0?P.x:P.x-1.9,ax1=P.face>0?P.x+1.9:P.x;
+ const hitE=e=>{const d=1+A.up('pow');e.hp-=d;e.hit=.12;A.sfx('hit');e.x+=P.face*.4;if(e.hp<=0&&!e.dead){e.dead=true;kills++;score+=50;A.sfx('kill');A.burst((e.x-camX)*T,(e.y-1-camY)*T,e.c||'#fff',14,240);}};
+ for(const e of L.ens){if(e.dead)continue;e.t+=dt;if(e.hit>0)e.hit-=dt;const E=D.en[e.type];e.c=E.c;
+  if(e.type==='walker'){e.x+=e.vx*2.2*dt;if(e.x<e.x0||e.x>e.x1)e.vx*=-1;e.x=clamp(e.x,e.x0,e.x1);}
+  else if(e.type==='flyer'){const d=Math.abs(P.x-e.x);if(d<6&&Math.abs(P.y-e.ay)<8){e.x+=Math.sign(P.x-e.x)*2.6*dt;e.y+=((P.y-1.2)-e.y)*dt*1.2;}else{e.x+=Math.cos(e.t)*1.6*dt;e.y=e.ay+Math.sin(e.t*2)*.8;}}
+  else{e.cd-=dt;if(e.cd<=0&&Math.abs(P.x-e.x)<10){e.cd=2.6;const dx=P.x-e.x,dy=(P.y-1)-(e.y-1),l=Math.hypot(dx,dy)||1;eshots.push({x:e.x,y:e.y-1,vx:dx/l*5,vy:dy/l*5,t:4,txt:E.shot});}}
+  const ey=e.type==='flyer'?e.y:e.y-.6;
+  if(P.atk>0&&e.x>ax0-.4&&e.x<ax1+.4&&Math.abs(ey-(P.y-1))<1.6)hitE(e);
+  for(const s of shots)if(Math.abs(s.x-e.x)<.7&&Math.abs(s.y-ey)<1){s.t=0;hitE(e);}
+  if(!e.dead){const dx=Math.abs(P.x-e.x),dy=(P.y-.9)-ey;if(dx<.8&&Math.abs(dy)<1.2){if(P.vy>2&&dy<-.3){hitE(e);hitE(e);P.vy=-12;}else hurt(`${E.n}! Strike it with ⚔️ or jump on it.`);}}}
+ for(const s of shots){s.x+=s.vx*dt;s.t-=dt;}shots=shots.filter(s=>s.t>0);
+ for(const b of eshots){b.x+=b.vx*dt;b.y+=b.vy*dt;b.t-=dt;if(Math.abs(b.x-P.x)<.6&&Math.abs(b.y-(P.y-1))<.9){b.t=0;hurt('Hit by a shot! Jump over them.');}if(P.atk>0&&b.x>ax0-.2&&b.x<ax1+.2&&Math.abs(b.y-(P.y-1))<1.2){b.t=0;A.burst((b.x-camX)*T,(b.y-camY)*T,'#fff',6,120);}}
+ eshots=eshots.filter(b=>b.t>0);
+ // boss
+ if(L.arena&&!boss&&P.x>L.arena.x0+3){boss={x:L.arena.x0+20,y:GY-4,hp:26+act*2,max:26+act*2,st:'enter',t:0,cd:2,asked:false,hit:0,locked:0};A.banner(D.boss.n,'BOSS BATTLE');A.shake(16);A.sfx('boom');A.musicIntensity(1.3);
+  L.S.push({x:L.arena.x0-.5,y:GY-6,w:.5,h:10,k:'ground',wall:true});}
+ if(boss&&boss.hp>0)updBoss(dt,ax0,ax1);
+ // exit
+ const exitOpen=!L.arena||(boss&&boss.hp<=0);
+ if(exitOpen&&Math.abs(P.x-L.exitX)<1&&P.on){win();return;}
+ camX+=((P.x-A.W/T*.4)-camX)*Math.min(1,dt*6);camX=clamp(camX,0,Math.max(0,L.len-A.W/T));
+ const viewH=A.H/T;camY=GY+2.6-viewH;
+ if(Math.floor(tt*4)!==Math.floor((tt-dt)*4))ui();
+ const t=document.getElementById('talk');if(talkTarget){t.style.display='block';t.style.left=((talkTarget.x-camX)*T)+'px';t.style.top=((GY-4.8-camY)*T)+'px';}else t.style.display='none';}
+function updBoss(dt,ax0,ax1){const b=boss;b.t+=dt;if(b.hit>0)b.hit-=dt;if(b.locked>0)b.locked-=dt;
+ if(b.st==='enter'){b.y+=((GY-4)-b.y)*dt*2;if(b.t>1.5){b.st='move';b.t=0;}}
+ else if(b.st==='move'){b.x+=Math.sign(P.x-b.x)*1.6*dt;b.y=GY-4+Math.sin(b.t*2)*.8;b.cd-=dt;if(b.cd<=0){b.st=pick(['volley','slam','summon','volley']);b.t=0;}}
+ else if(b.st==='volley'){if(b.t>.4&&!b.v1){b.v1=1;for(let i=-1;i<=1;i++){const dx=P.x-b.x,dy=(P.y-1)-b.y,a=Math.atan2(dy,dx)+i*.25;eshots.push({x:b.x,y:b.y,vx:Math.cos(a)*6.5,vy:Math.sin(a)*6.5,t:4,txt:D.boss.shot});}A.sfx('shoot');}
+  if(b.t>1.2){b.st='move';b.cd=rnd(1.2,2);b.v1=0;}}
+ else if(b.st==='slam'){if(b.t<.6){b.y+=((GY-7)-b.y)*dt*4;b.x+=(P.x-b.x)*dt*2;}else if(b.t<.9){b.y+=((GY-1.6)-b.y)*dt*12;}else if(!b.s1){b.s1=1;A.shake(18);A.sfx('boom');if(P.on&&Math.abs(P.x-b.x)<5)hurt('Shockwave! Jump when the boss slams down.');A.ring((b.x-camX)*T,(GY-camY)*T,D.boss.c,220);}
+  if(b.t>1.6){b.st='move';b.cd=rnd(1.2,2);b.s1=0;}}
+ else if(b.st==='summon'){if(b.t>.5&&!b.m1){b.m1=1;for(let i=0;i<2;i++)L.ens.push({type:'flyer',x:b.x+(i?2:-2),y:GY-5,ay:GY-5,x0:0,x1:0,vx:1,hp:1,cd:1,t:i*3,dead:false});A.sfx('power');}if(b.t>1.1){b.st='move';b.cd=rnd(1,1.8);b.m1=0;}}
+ if(!b.asked&&b.hp<=b.max/2){b.asked=true;bossQuestion();}
+ const R=1.7;
+ if(P.atk>0&&b.x>ax0-R&&b.x<ax1+R&&Math.abs(b.y-(P.y-1))<R+.6&&b.hit<=0){b.hp-=(1+A.up('pow'))*(b.locked>0?0:1);b.hit=.25;A.sfx(b.locked>0?'bad':'hit');A.shake(4);if(b.locked>0)A.ftext((b.x-camX)*T,(b.y-2-camY)*T,'SHIELDED','#ffd24a',16);}
+ for(const s of shots)if(Math.abs(s.x-b.x)<R&&Math.abs(s.y-b.y)<R){s.t=0;b.hp-=1;b.hit=.12;}
+ if(Math.abs(P.x-b.x)<1.3&&Math.abs((P.y-1)-b.y)<1.6)hurt(D.boss.n+' hits hard! Keep your distance.');
+ if(b.hp<=0){b.hp=0;score+=1500;kills++;A.shake(28);A.hitstop(220);A.sfx('boom');A.banner(D.boss.n+' DEFEATED','VICTORY');A.burst((b.x-camX)*T,(b.y-camY)*T,D.boss.c,70,420);A.musicIntensity(.8);
+  L.S=L.S.filter(s=>!s.wall);A.toastTip('🚪 The exit door is open. Walk to it to finish the act!',4000);}}
+function hurt(why,fell){if(P.inv>0||over)return;lives--;P.inv=1.2;A.sfx('hurt');A.shake(10);A.hitstop(70);P.vx=-P.face*6;P.vy=-9;
+ if(why)A.toastTip('💥 '+why,2400);
+ if(fell||lives<=0){P.x=P.cp.x;P.y=P.cp.y;P.vx=0;P.vy=0;}
+ ui();if(lives<=0)finish(false);}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function ask(q,title,onRight,onWrong){A.setPaused(true);const opts=shuffle(q[1]);
+ const s=A.screen(`<div class="k">${title}</div><div class="oracle"><img src="../assets/adv/salt.webp" alt=""><p>${esc(q[0])}</p></div><div class="qbox">${opts.map((o,i)=>`<button class="o" data-i="${i}">${esc(o)}</button>`).join('')}</div>`);
+ s.querySelectorAll('.o').forEach(b=>b.onclick=()=>{const ok=opts[+b.dataset.i]===q[1][0];
+  if(ok){A.sfx('level');A.screen(`<div class="k">${title}</div><div class="logo" style="font-size:30px">CORRECT!</div><div class="story">✅ ${esc(q[2])}</div><button class="big" id="qOk">CONTINUE ▶</button>`);document.getElementById('qOk').onclick=()=>{A.closeScreen();A.setPaused(false);onRight();};}
+  else{A.sfx('bad');firstTry=false;A.screen(`<div class="k">${title}</div><div class="logo" style="font-size:28px;background:linear-gradient(180deg,#fff,#ff6b7a);-webkit-background-clip:text;background-clip:text">NOT QUITE</div><div class="story">💡 ${esc(q[2])}</div><button class="big" id="qAg">TRY AGAIN</button>`);document.getElementById('qAg').onclick=()=>{if(onWrong)onWrong();ask(q,title,onRight,onWrong);};}});}
+function askOracle(o){const q=D.acts[act].qs[o.q];ask(q,'🗿 THE ORACLE SPEAKS · GATE '+(o.q+1)+' OF 2',()=>{const g=L.gates[o.q];g.opening=true;o.done=true;P.cp={x:o.x,y:GY};lives=Math.min(maxLives,lives+1);score+=300;A.track('hq_oracle');A.banner('GATE OPENING','CHECKPOINT SAVED');ui();});}
+function bossQuestion(){const q=D.acts[act].qs[2];if(!q)return;ask(q,'⚡ '+D.boss.n+' ASKS A TRICK QUESTION',()=>{boss.hp-=6;boss.locked=0;A.banner('CRITICAL HIT!','YOU SAW THROUGH THE TRICK');A.shake(14);},()=>{boss.hp=Math.min(boss.max,boss.hp+2);boss.locked=2;});}
+function win(){if(over)return;over=true;const sc=L.scr.filter(s=>s.got).length,ors=L.gates.filter(g=>g.open).length;score+=lives*100;
+ const stars=1+(sc>=4?1:0)+(firstTry?1:0);document.getElementById('talk').style.display='none';
+ A.end({win:true,score,coins:Math.round(40+act*20+score/40),stars,stats:[['Scrolls',sc+'/4'],['Gates',ors+'/2'],['Defeated',kills]]});}
+function finish(w){if(over)return;over=true;document.getElementById('talk').style.display='none';
+ A.end({win:false,score,coins:Math.round(score/60),title:'THE QUEST IS NOT OVER',why:'Even legends fall. Rest, upgrade your hero in the shop, and return to the ruins.',stats:[['Scrolls',L.scr.filter(s=>s.got).length+'/4'],['Gates',L.gates.filter(g=>g.open).length+'/2'],['Defeated',kills]]});}
+/* ===================== DRAW ===================== */
+function spr(g,sl,x,y,w,h){const i=IMG.tiles;if(!i.complete)return;g.drawImage(i,sl[0],sl[1],sl[2],sl[3],x,y,w,h);}
+function layer(g,img,f,yAlign){if(!img.complete||!img.naturalWidth)return;const s=A.H/img.naturalHeight,w=img.naturalWidth*s;let ox=-((camX*T*f)%w);if(ox>0)ox-=w;for(let x=ox;x<A.W;x+=w-1)g.drawImage(img,x,0,w,A.H);}
+function draw(g){const W=A.W,H=A.H;g.imageSmoothingEnabled=false;
+ if(!(window.GH3Don&&GH3Don())){g.fillStyle='#0b1430';g.fillRect(0,0,W,H);
+ layer(g,IMG.background_0,.04);layer(g,IMG.background_1,.18);layer(g,IMG.grass_background_2,.34);layer(g,IMG.grass_background_1,.5);
+ g.fillStyle=D.tint;g.fillRect(0,0,W,H);g.fillStyle='rgba(4,6,16,.25)';g.fillRect(0,0,W,H);}else{g.clearRect(0,0,W,H);}
+ if(!L){return;}
+ const X=x=>(x-camX)*T,Y=y=>(y-camY)*T;
+ // decor (behind)
+ for(const d of L.dec){const x=X(d.x);if(x<-8*T||x>W+8*T)continue;
+  if(d.t==='brush'||d.t==='brush2'){const b=IMG.brush;if(b.complete)g.drawImage(b,0,d.t==='brush'?0:96,224,96,x-2.6*T,Y(d.y)-2.9*T,5.2*T,2.25*T);}
+  else if(d.t==='mound')spr(g,SL.mound,x-3*T,Y(d.y)-3*T,6*T,3*T);
+  else if(d.t==='pillar')spr(g,SL.pillar,x-T,Y(d.y)-4.2*T,2*T,4.25*T);
+  else if(d.t==='broken')spr(g,SL.broken,x-T,Y(d.y)-3.6*T,2*T,3.6*T);
+  else spr(g,SL.twig,x-T,Y(d.y)-3*T,2.1*T,3*T);}
+ // exit door
+ const exitOpen=!L.arena||(boss&&boss.hp<=0);const ex=X(L.exitX);spr(g,SL.door,ex-2*T,Y(GY)-4*T,4*T,4*T);
+ if(exitOpen){const gr=g.createRadialGradient(ex,Y(GY)-2*T,4,ex,Y(GY)-2*T,2.4*T);gr.addColorStop(0,'rgba(255,255,255,.95)');gr.addColorStop(.35,A.shade(D.acc,40)+'cc');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.ellipse(ex,Y(GY)-1.9*T,1.25*T*(1+.06*Math.sin(tt*5)),1.9*T,0,0,7);g.fill();
+  g.fillStyle='#fff';g.font=`900 ${Math.max(11,T*.5)}px Orbitron`;g.textAlign='center';g.fillText('EXIT',ex,Y(GY)-4.4*T);}
+ // solids
+ for(const s of L.S){const x=X(s.x),w=s.w*T;if(x>W+T||x+w<-T)continue;
+  if(s.k==='ground'){if(s.wall){g.fillStyle='rgba(255,40,80,.25)';g.fillRect(x,Y(s.y),w,s.h*T);continue;}
+   const tw=2*T;for(let i=0;i<s.w;i+=2){const cw=Math.min(2,s.w-i)*T;spr(g,[SL.ground[0],SL.ground[1],SL.ground[2]*Math.min(2,s.w-i)/2,SL.ground[3]],x+i*T,Y(s.y)-.6*T,cw,3*T);}
+   g.fillStyle='#0a0810';g.fillRect(x,Y(s.y)+2.3*T,w,H);}
+  else if(s.k==='plat')spr(g,SL.plat,x,Y(s.y)-.35*T,w,3*T*(w/(6*T)));
+  else if(s.k==='bridge')spr(g,SL.bridge,x,Y(s.y)-.15*T,w,2.75*T);
+  else if(s.k==='block'){spr(g,SL.blockTop,x,Y(s.y)-.2*T,w,2.25*T);for(let yy=s.y+2;yy<s.y+s.h;yy+=2)spr(g,SL.blockBody,x,Y(yy),w,2*T);}}
+ // spikes
+ for(const sp of L.spikes){const x=X(sp.x);for(let i=0;i<sp.w;i+=.8){g.fillStyle='#c8d0dc';g.beginPath();g.moveTo(x+i*T,Y(GY)+.05*T);g.lineTo(x+(i+.4)*T,Y(GY)-.9*T);g.lineTo(x+(i+.8)*T,Y(GY)+.05*T);g.fill();}
+  g.fillStyle='rgba(255,40,60,.35)';g.fillRect(x,Y(GY)-.15*T,sp.w*T,.2*T);}
+ // gates
+ for(const gt of L.gates){if(gt.open>=1)continue;const x=X(gt.x),hh=5*(1-gt.open);g.save();g.beginPath();g.rect(x-1.2*T,Y(GY-5),2.4*T,5*T);g.clip();spr(g,SL.fence,x-1*T,Y(GY-hh),2*T,5*T);g.restore();
+  g.fillStyle=`rgba(${gt.opening?'43,229,143':'255,59,92'},.25)`;g.fillRect(x-.5*T,Y(GY-hh),T,hh*T);
+  if(!gt.opening){g.font=`${T*.9}px serif`;g.textAlign='center';g.fillText('🔒',x,Y(GY-5.6));}}
+ // oracles
+ for(const o of L.ors){const x=X(o.x),img=IMG.salt;const glow=!L.gates[o.q].open&&!L.gates[o.q].opening;
+  if(glow){const gr=g.createRadialGradient(x,Y(GY)-2.4*T,4,x,Y(GY)-2.4*T,3*T);gr.addColorStop(0,D.acc+'88');gr.addColorStop(1,D.acc+'00');g.fillStyle=gr;g.beginPath();g.arc(x,Y(GY)-2.4*T,3*T,0,7);g.fill();}
+  if(img.complete)g.drawImage(img,x-1.25*T,Y(GY)-5*T,2.5*T,5*T);if(o.done){g.fillStyle='#2be58f';g.font=`${T*.8}px serif`;g.textAlign='center';g.fillText('✅',x,Y(GY)-5.4*T);}}
+ // scrolls
+ for(const s of L.scr){if(s.got)continue;const x=X(s.x),y=Y(s.y)+Math.sin(tt*3+s.x)*.15*T;const gr=g.createRadialGradient(x,y,2,x,y,1.3*T);gr.addColorStop(0,'rgba(255,230,140,.9)');gr.addColorStop(1,'rgba(255,200,60,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,1.3*T,0,7);g.fill();
+  g.font=`${T*1.1}px serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('📜',x,y);}
+ // enemies
+ for(const e of L.ens){if(e.dead)continue;const E=D.en[e.type];drawMon(g,E.shape,E.c,X(e.x),e.type==='flyer'?Y(e.y):Y(e.y)-.7*T,T*(e.type==='flyer'?.75:.85),e.hit>0,e.vx<0?-1:1);
+  if(T>20){g.font=`700 ${Math.max(9,T*.34)}px Rajdhani`;g.fillStyle='rgba(255,255,255,.8)';g.textAlign='center';g.fillText(E.n,X(e.x),(e.type==='flyer'?Y(e.y):Y(e.y)-.7*T)-T*1.05);}}
+ // boss
+ if(boss&&boss.hp>0){const bx=X(boss.x),by=Y(boss.y);drawMon(g,D.boss.shape,D.boss.c,bx,by,T*2.1,boss.hit>0,P.x<boss.x?-1:1,true);
+  if(boss.locked>0){g.strokeStyle='#ffd24a';g.lineWidth=4;g.setLineDash([10,8]);g.beginPath();g.arc(bx,by,2.6*T,0,7);g.stroke();g.setLineDash([]);}
+  const w=Math.min(W*.6,420),x0=(W-w)/2;g.fillStyle='rgba(0,0,0,.6)';g.fillRect(x0,78,w,12);g.fillStyle=D.boss.c;g.fillRect(x0,78,w*boss.hp/boss.max,12);g.strokeStyle='#fff';g.strokeRect(x0,78,w,12);
+  g.fillStyle='#fff';g.font='900 13px Orbitron';g.textAlign='center';g.fillText(D.boss.n,W/2,72);}
+ // shots
+ g.textAlign='center';g.textBaseline='middle';for(const b of eshots){const x=X(b.x),y=Y(b.y);g.fillStyle='rgba(20,10,30,.85)';g.beginPath();g.arc(x,y,.42*T,0,7);g.fill();g.strokeStyle=D.boss.c;g.lineWidth=2;g.stroke();g.fillStyle='#fff';g.font=`700 ${Math.max(9,T*.32)}px Orbitron`;g.fillText(b.txt,x,y+1);}
+ for(const s of shots){g.fillStyle=A.skinColors()[1];g.globalAlpha=.8;g.beginPath();g.ellipse(X(s.x),Y(s.y),.6*T,.25*T,0,0,7);g.fill();g.globalAlpha=1;}
+ // player
+ if(P&&!(P.inv>0&&Math.floor(P.t*16)%2)){A.drawHero(X(P.x),Y(P.y),T/40,P.t,{run:Math.abs(P.vx)>1&&P.on,flip:P.face<0,aim:P.atk>0});
+  if(P.atk>0){const k=1-P.atk/.2;g.strokeStyle=A.skinColors()[1];g.lineWidth=T*.22;g.lineCap='round';g.globalAlpha=1-k*.6;g.beginPath();const cx=X(P.x)+P.face*.4*T,cy=Y(P.y)-1.1*T;
+   g.arc(cx,cy,1.5*T,P.face>0?-1.3+k*.4:Math.PI+1.3-k*.4,P.face>0?.9:Math.PI-.9,P.face<0);g.stroke();g.globalAlpha=1;}}
+ // fireflies
+ for(let i=0;i<14;i++){const x=((i*173+tt*20*(i%3+1))%(W+40))-20,y=(H*.15+((i*97)%(H*.6)))+Math.sin(tt+i)*10;g.fillStyle=`rgba(${D.fly},${.4+.4*Math.sin(tt*2+i)})`;g.beginPath();g.arc(x,y,2,0,7);g.fill();}}
+function drawMon(g,shape,c,x,y,s,hit,dir,big){g.save();g.translate(x,y);if(dir<0)g.scale(-1,1);const t=tt;
+ g.shadowColor=c;g.shadowBlur=big?30:14;g.fillStyle=hit?'#fff':c;g.strokeStyle='rgba(0,0,0,.5)';g.lineWidth=2;
+ if(shape==='ghost'||shape==='lich'){g.beginPath();g.arc(0,-s*.2,s*.7,Math.PI,0);for(let i=0;i<=4;i++){g.lineTo(s*.7-i*s*.35,s*.55+(i%2?-.18*s:0)+Math.sin(t*6+i)*s*.06);}g.closePath();g.globalAlpha=.88;g.fill();g.globalAlpha=1;
+  if(shape==='lich'){g.fillStyle='#ffd24a';g.beginPath();g.moveTo(-s*.5,-s*.85);g.lineTo(-s*.3,-s*1.25);g.lineTo(0,-s*.95);g.lineTo(s*.3,-s*1.25);g.lineTo(s*.5,-s*.85);g.closePath();g.fill();}}
+ else if(shape==='bat'){const f=Math.sin(t*14)*.5;g.beginPath();g.ellipse(0,0,s*.35,s*.3,0,0,7);g.fill();for(const k of [-1,1]){g.beginPath();g.moveTo(k*s*.2,0);g.quadraticCurveTo(k*s*.9,-s*(.6+f),k*s*1.1,s*.1);g.quadraticCurveTo(k*s*.7,0,k*s*.2,s*.15);g.fill();}}
+ else if(shape==='eye'){g.beginPath();g.arc(0,0,s*.6,0,7);g.fill();g.fillStyle='#fff';g.beginPath();g.ellipse(s*.12,0,s*.36,s*.28,0,0,7);g.fill();g.fillStyle='#120818';g.beginPath();g.arc(s*.22,0,s*.15,0,7);g.fill();
+  for(let i=0;i<5;i++){g.strokeStyle=c;g.lineWidth=3;g.beginPath();const a=Math.PI*.6+i*.2;g.moveTo(Math.cos(a)*s*.55,Math.sin(a)*s*.55);g.lineTo(Math.cos(a)*s*(.9+.1*Math.sin(t*5+i)),Math.sin(a)*s*(.9+.1*Math.sin(t*5+i)));g.stroke();}}
+ else if(shape==='slime'||shape==='golem'){const sq=1+Math.sin(t*6)*.08;g.beginPath();g.ellipse(0,s*.2,s*.75/sq,s*.6*sq,0,Math.PI,0);g.lineTo(s*.75/sq,s*.5);g.lineTo(-s*.75/sq,s*.5);g.closePath();g.globalAlpha=.9;g.fill();g.globalAlpha=1;
+  if(shape==='golem'){g.fillStyle='rgba(0,0,0,.25)';for(let i=0;i<5;i++)g.fillRect(-s*.5+i*s*.22,-s*.2+((i*37)%5)*s*.08,s*.14,s*.14);}}
+ else if(shape==='wisp'||shape==='hydra'){for(let i=0;i<(shape==='hydra'?3:1);i++){const ox=shape==='hydra'?(i-1)*s*.55:0,oy=shape==='hydra'?-Math.abs(i-1)*s*.0-Math.sin(t*3+i)*s*.15:0;
+   g.beginPath();g.moveTo(ox,oy-s*.9);g.quadraticCurveTo(ox+s*.6,oy-s*.1,ox+s*.3,oy+s*.5);g.quadraticCurveTo(ox,oy+s*.75,ox-s*.3,oy+s*.5);g.quadraticCurveTo(ox-s*.6,oy-s*.1,ox,oy-s*.9);g.globalAlpha=.85;g.fill();g.globalAlpha=1;
+   g.fillStyle='#fff';g.beginPath();g.arc(ox-s*.12,oy,s*.08,0,7);g.arc(ox+s*.14,oy,s*.08,0,7);g.fill();g.fillStyle=hit?'#fff':c;}}
+ else if(shape==='serpent'){g.lineWidth=s*.35;g.strokeStyle=hit?'#fff':c;g.lineCap='round';g.beginPath();for(let i=0;i<=8;i++){const xx=-s*.9+i*s*.22,yy=s*.4+Math.sin(t*8+i)*s*.15;i?g.lineTo(xx,yy):g.moveTo(xx,yy);}g.stroke();g.beginPath();g.arc(s*.9,s*.3,s*.28,0,7);g.fill();}
+ else if(shape==='core'){g.rotate(t*.6);g.beginPath();for(let i=0;i<6;i++){const a=i/6*6.283;g.lineTo(Math.cos(a)*s*.85,Math.sin(a)*s*.85);}g.closePath();g.fillStyle='#160a20';g.fill();g.strokeStyle=hit?'#fff':c;g.lineWidth=5;g.stroke();g.rotate(-t*1.2);g.strokeStyle=c;g.beginPath();g.arc(0,0,s*.55,0,4.5);g.stroke();g.fillStyle=hit?'#fff':c;g.beginPath();g.arc(0,0,s*.3,0,7);g.fill();}
+ g.shadowBlur=0;
+ if(shape!=='eye'&&shape!=='core'&&shape!=='wisp'&&shape!=='hydra'&&shape!=='serpent'){g.fillStyle='#120818';g.beginPath();g.arc(-s*.2,-s*.15,s*.1,0,7);g.arc(s*.2,-s*.15,s*.1,0,7);g.fill();g.fillStyle='#fff';g.beginPath();g.arc(-s*.17,-s*.18,s*.035,0,7);g.arc(s*.23,-s*.18,s*.035,0,7);g.fill();}
+ g.restore();}
+A.init({bg3d:true,id:'hq'+TRACK.slice(1),title:D.title,tag:D.story,track:TRACK,acc:D.acc,music:'epic',stages:STAGES,shop:SHOP,facts:FACTS,ownBg:true,noEndless:true,unit:'ACT',
+ chapterFor:i=>i===2?(new URLSearchParams(location.search).get('id')||TRACK+'q'):null,
+ how:'Move with <b>◀ ▶</b> (A/D or arrows). Press <b>JUMP</b> (W, ↑ or Space) to jump over gaps and spikes. Collect 📜 <b>Knowledge Scrolls</b> and answer the 🗿 <b>Oracles</b> to open the gates. Attack enemies with <b>⚔️</b> (J or X) and reach the glowing EXIT.',start:si=>start(si==null?0:si)});
+A.loop(update,draw);
+window.__hq={get P(){return P},get L(){return L},get boss(){return boss},win,get over(){return over}};
+})();
+</script></body></html>

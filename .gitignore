@@ -1,0 +1,15 @@
+# secrets: never commit these
+.env
+.env.*
+!.env.example
+server/.env
+server/ai.env
+server/data/
+
+# build / system
+node_modules/
+tools/node_modules/
+*.log
+.DS_Store
+Thumbs.db
+.vercel

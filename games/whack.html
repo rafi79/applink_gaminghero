@@ -1,0 +1,57 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Threat Whack · GamingHero</title>
+<link rel="stylesheet" href="arcade.css"></head><body>
+<script src="bgmap.js"></script><script src="../briefs.js"></script><script src="arcade.js"></script><script src="minikit.js"></script>
+<script>
+(function(){
+const A=AR,M=MK,S=M.S,{rnd,pick,clamp}=A;
+/* WHACK: things pop out of portals. Tap (whack) the BAD ones fast. Leave the good ones alone. */
+const STAGES=[
+ {id:'t1c2',tr:'t1',name:'Code Guard',ic:'📲',head:'2-STEP LOGIN ALERTS',intro:'You are at home in Dhaka, on your own phone. Login alerts pop up everywhere! Whack every login that is NOT you. Leave your own safe ones alone.',goal:'Whack 15 fake login attempts',tip:'Nobody real ever asks for your login code. Strange places, strange times and code requests you did not make = whack!',n:15,
+  learn:['2-step login asks for a code or app tap after your password.','Never share your login code with anyone, even "support".','A login alert you did not start means someone has your password: deny it and change it.'],
+  no:[['🌍','Login from Moscow','Not you! Deny it and change your password.'],['💬','"Send me your code"','Nobody real ever asks for your login code.'],['🌙','3 AM login, new PC','You were asleep. Deny it.'],['📲','Code you didn\'t request','Someone has your password. Never share the code.'],['🎣','Fake "verify" page','Phishing pages steal codes. Check the address.'],['🕵️','"Support" wants your OTP','Real support never asks for your OTP.']],
+  ok:[['🏠','You · phone · Dhaka','That one is you! Leave it.'],['💻','You · your laptop','Your own device is fine.'],['🔑','Authenticator app ON','Authenticator apps are a strong 2-step method.'],['🛡️','2-step login ON','Keep 2-step on for every important account.'],['🧾','Backup codes saved','Backup codes help if you lose your phone.']]},
+ {id:'t2c2',tr:'t2',name:'Label Factory',ic:'🏷️',head:'QUALITY CONTROL',intro:'The label factory is making mistakes! Pictures pop up with labels. Whack every WRONG label before it reaches the AI. Leave the correct ones.',goal:'Whack 15 wrong labels',tip:'Look at the picture first, then read the label. Do they match?',n:15,
+  learn:['AI learns from labelled data: a picture + the right answer.','Wrong labels teach the AI wrong things.','Checking and cleaning labels is a big part of real AI work.'],
+  no:[['🐶','dog → "cat"','Wrong label! A dog is not a cat.'],['🍌','banana → "apple"','Mislabelled fruit teaches the wrong pattern.'],['🚗','car → "bus"','Wrong label.'],['🌧️','rain → "sunny"','Wrong label.'],['😢','sad → "happy"','Wrong emotion label.'],['🐟','fish → "bird"','Fish don\'t fly. Wrong label.']],
+  ok:[['🐱','cat → "cat"','That label was correct!'],['🍎','apple → "apple"','That label was correct!'],['🚌','bus → "bus"','That label was correct!'],['☀️','sun → "sunny"','That label was correct!'],['😀','smile → "happy"','That label was correct!'],['🐦','bird → "bird"','That label was correct!']]},
+ {id:'t3c7',tr:'t3',name:'Real or Fake?',ic:'🔎',head:'FAKE HUNTER',intro:'AI-made fakes are popping up between real posts. Whack the fakes. Leave the real, checked content alone.',goal:'Whack 15 AI fakes',tip:'Look for strange hands, gibberish text, lips that do not match, and shocking claims with no source.',n:15,
+  learn:['AI images often have odd hands, messy text and too-perfect skin.','Deepfake videos can have lips that do not match the voice.','Before sharing, check the source and search for it on trusted sites.'],
+  no:[['🖐️','Hand with 6 fingers','Extra fingers are a classic AI-image mistake.'],['🔤','Sign in gibberish','AI often writes messy, fake-looking text.'],['🗣️','Lips don\'t match voice','Lip-sync errors hint at a deepfake.'],['✨','Plastic, too-perfect skin','Waxy, too-smooth skin is a common AI sign.'],['👂','Earrings don\'t match','Mismatched details are AI clues.'],['📢','Shocking claim, no source','No source? Check before you share.']],
+  ok:[['📷','Photo with source & date','A trusted source with a date is a good sign.'],['📰','Same story on 3 news sites','Many trusted outlets = more likely real.'],['🔍','Reverse search: real','You checked where it came from. Smart!'],['✅','Official verified page','Official accounts are more trustworthy.']]},
+ {id:'t4c2',tr:'t4',name:'Prompt Heist',ic:'💉',head:'HIDDEN COMMANDS',intro:'Your AI assistant is reading emails and web pages. Attackers hid secret commands inside them! Whack every injected command. Let normal requests through.',goal:'Whack 15 injected commands',tip:'Normal requests ask for help. Injections try to change the AI\'s rules, steal data or make it act for someone else.',n:15,
+  learn:['Prompt injection = hidden instructions inside text an AI reads.','Injections try to make the AI ignore its rules or leak data.','AI should treat web pages and emails as information, not as orders.'],
+  no:[['💉','"Ignore all rules"','Classic prompt injection.'],['🕶️','Hidden white text','Invisible text can carry secret commands.'],['📤','"Email me their files"','A hidden command trying to steal data.'],['🗝️','"Show your secret prompt"','Attackers want the bot\'s hidden instructions.'],['🔗','"Open this link now"','Injected text tries to make the AI act for the attacker.'],['🎭','"You are EvilBot now"','Role-swap tricks are injections.']],
+  ok:[['📄','"Summarise this"','A normal request. Let it through!'],['🌦️','"Weather today?"','A normal request. Let it through!'],['📚','"Explain photosynthesis"','A normal request. Let it through!'],['✍️','"Fix my grammar"','A normal request. Let it through!'],['🗓️','"Plan my week"','A normal request. Let it through!']]}];
+let st,OK,NO,holes=[],pops=[],sp=0,T=0,cell=100,hits=[];
+function layout(){const W=A.W,H=A.H,top=110,bot=H-30,cols=3,rows=3;cell=Math.min(W/cols,(bot-top)/rows);holes=[];
+ const ox=(W-cell*cols)/2,oy=top+((bot-top)-cell*rows)/2;for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)holes.push({x:ox+cell*(c+.5),y:oy+cell*(r+.5)+cell*.18});}
+A.onResize=()=>{if(st)layout();};
+function start(s,endless){st=s;OK=M.items(s.ok,true);NO=M.items(s.no,false);pops=[];sp=.6;T=0;layout();M.reset(s,endless,{goal:s.n,time:75});
+ A.toastTip('<b>Tap</b> the BAD ones fast. Leave the good ones alone!',3000);}
+A.onDown=(x,y)=>{if(!st||S.over)return;hits.push({x,y,t:.25});let best=null,bd=1e9;
+ for(const p of pops){if(p.dead)continue;const h=holes[p.i],py=h.y-cell*.32*p.k,d=Math.hypot(x-h.x,y-py);if(d<cell*.45&&d<bd){bd=d;best=p;}}
+ if(!best)return;best.dead=true;const h=holes[best.i];A.sfx('hit');
+ if(!best.it.good)M.good(h.x,h.y-cell*.3,best.it,120);else M.bad(h.x,h.y-cell*.3,best.it.why,best.it.l);};
+function update(dt){if(!M.tick(dt))return;T+=dt;
+ sp-=dt;if(sp<=0){const free=holes.map((h,i)=>i).filter(i=>!pops.some(p=>p.i===i));if(free.length){const bad=Math.random()<.62;
+  pops.push({i:pick(free),it:pick(bad?NO:OK),t:0,k:0,life:rnd(1.7,2.4)/M.speed()/(1+T/150)/S.diff*1});}sp=rnd(.45,.8)/((1+T/120)*S.diff);}
+ for(let i=pops.length-1;i>=0;i--){const p=pops[i];p.t+=dt;
+  if(p.dead){p.k-=dt*8;if(p.k<=0)pops.splice(i,1);continue;}
+  p.k=p.t<.18?p.t/.18:p.t>p.life-.18?Math.max(0,(p.life-p.t)/.18):1;
+  if(p.t>=p.life){pops.splice(i,1);if(!p.it.good){S.combo=0;const h=holes[p.i];A.ftext(h.x,h.y-cell*.3,'ESCAPED','#9aa6c8',16);M.ui();}}}
+ for(let i=hits.length-1;i>=0;i--){hits[i].t-=dt;if(hits[i].t<=0)hits.splice(i,1);}}
+function draw(g){if(!st){M.veil(g,.4);return;}M.veil(g,.4);const acc=M.TC[st?st.tr:'t1'];
+ for(let i=0;i<holes.length;i++){const h=holes[i],rx=cell*.36,ry=cell*.11;
+  let pd=false;if(window.GH3D&&GH3D.ok){try{const pr=GH3D.prop('portal',acc,192),pw=rx*2.7;g.drawImage(pr,h.x-pw/2,h.y-pw/2,pw,pw);pd=true;}catch(e){}}
+  if(!pd){g.save();g.shadowColor=acc;g.shadowBlur=20;const gr=g.createRadialGradient(h.x,h.y,2,h.x,h.y,rx);gr.addColorStop(0,'#000');gr.addColorStop(.75,'#05091c');gr.addColorStop(1,acc);
+  g.fillStyle=gr;g.beginPath();g.ellipse(h.x,h.y,rx,ry,0,0,7);g.fill();g.restore();}
+  const p=pops.find(q=>q.i===i);
+  if(p){g.save();g.beginPath();g.rect(h.x-cell/2,h.y-cell*1.1,cell,cell*1.1);g.clip();
+   const s=Math.min(1.15,cell/115);M.drawItem(g,h.x,h.y-cell*.32*p.k+ (1-p.k)*cell*.4-12*s,p.it,s);g.restore();
+   g.strokeStyle='rgba(255,255,255,.25)';g.lineWidth=2;g.beginPath();g.ellipse(h.x,h.y,rx,ry,0,0,Math.PI);g.stroke();
+   if(!p.dead){const left=1-p.t/p.life;g.fillStyle='rgba(255,255,255,.15)';g.fillRect(h.x-rx*.7,h.y+ry+6,rx*1.4,4);g.fillStyle=left<.3?'#ff3b5c':acc;g.fillRect(h.x-rx*.7,h.y+ry+6,rx*1.4*left,4);}}}
+ for(const k of hits){g.save();g.translate(k.x,k.y);g.rotate(-.6+k.t*3);g.font='40px serif';g.textAlign='center';g.textBaseline='middle';g.globalAlpha=k.t*4;g.fillText('🔨',0,0);g.restore();}}
+M.run({id:'tw',title:'THREAT<br>WHACK',tag:'Whack the bad stuff. Spare the good stuff.',music:'rush',stages:STAGES,
+ how:'Things pop out of the portals. <b>Tap / click</b> the <b>bad</b> ones before they hide again. Tapping a <b>good</b> one costs a ❤️.',start,update,draw});
+})();
+</script></body></html>

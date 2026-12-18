@@ -1,0 +1,144 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Robot Race Trainer · GamingHero</title>
+<link rel="stylesheet" href="arcade.css"><link rel="stylesheet" href="advkit.css">
+<style>
+.lbar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:6;display:none;gap:8px;width:min(620px,96vw)}
+.lbar.on{display:grid;grid-template-columns:repeat(4,1fr)}
+.lbar button{font-family:Orbitron;font-weight:900;font-size:clamp(11px,3vw,14px);padding:12px 4px;border-radius:14px;background:linear-gradient(180deg,#1d2a55,#0d1430);border:2px solid var(--acc);display:flex;flex-direction:column;align-items:center;gap:4px}
+.lbar button i{font-style:normal;font-size:28px}.lbar button:active{transform:scale(.95)}
+.lbar button.bin{border-color:#ff8a2b}
+.ovr{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:6;display:none;font-family:Orbitron;font-weight:900;font-size:20px;letter-spacing:2px;padding:16px 34px;border-radius:16px;background:linear-gradient(180deg,#ff6b78,#d6102a);box-shadow:0 6px 0 #6e0010;color:#fff}
+.ovr.on{display:block}.ovr:active{transform:translateX(-50%) translateY(4px);box-shadow:0 2px 0 #6e0010}
+.tbtn{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:6;display:none}.tbtn.on{display:block}
+</style></head><body>
+<div class="cap" id="cap" style="display:none"></div><div class="ap" id="ap"></div>
+<div class="lbar" id="lbar"><button data-l="L"><i>⬅️</i>LEFT</button><button data-l="R"><i>➡️</i>RIGHT</button><button data-l="S"><i>🛑</i>STOP</button><button data-l="X" class="bin"><i>🗑️</i>BAD DATA</button></div>
+<button class="ovr" id="ovr">✋ OVERRIDE!</button><button class="abtn tbtn" id="tbtn">⏹ STOP TRAINING</button>
+<script src="bgmap.js"></script><script src="../briefs.js"></script><script src="arcade.js"></script>
+<script>
+(function(){
+const A=AR,{rnd,ri,pick,clamp,esc,$}=A;
+/* FINAL PROJECT (Machine Learning): collect & label data, train your own robot car AI, then race it with you as the safety driver. */
+const STAGES=[
+ {name:'Collect & Label',ic:'🏷️',head:'PHASE 1 · BUILD THE DATASET',good:true,intro:'You are building a self-driving robot car! First it needs training data. Road sign photos come in: label each one LEFT, RIGHT or STOP. Throw blurry or wrong photos in the BAD DATA bin.',goal:'Label 18 good photos',tip:'Watch the balance bars. If one sign is rare, your robot will be bad at it.',gain:'You will understand what real AI teams spend most of their time on: collecting, labelling and cleaning data.',
+  learn:['AI learns from labelled examples: photo + correct answer.','Bad data (blurry, wrong) must be removed, not learned.','Balanced data: every class needs enough examples.']},
+ {name:'Train the Brain',ic:'🧠',head:'PHASE 2 · TRAIN YOUR MODEL',intro:'Time to train! Watch two lines grow: TRAINING score (blue) and TEST score (green). Training too long makes the robot memorise (overfit): the green line starts to fall. Press STOP TRAINING at the top of the green line!',goal:'Stop training at the best test score',tip:'Ignore the blue line. It always goes up. Watch the GREEN line and stop when it stops rising.',gain:'You will understand the biggest trap in machine learning, overfitting, and how engineers avoid it.',
+  learn:['Training score always rises; test score shows the truth.','Training too long = overfitting: memorising, not learning.','Stop when the test score is highest ("early stopping").']},
+ {name:'Race Day',ic:'🏁',head:'PHASE 3 · THE BIG RACE',intro:'Race day! Your robot drives by itself using the brain you trained. You are the SAFETY DRIVER. Watch what the robot thinks. If it reads a sign WRONG, hit OVERRIDE before it reaches the sign!',goal:'Finish the race safely',tip:'Compare the real sign on the road with the robot\'s thought bubble. Only override when they don\'t match.',gain:'You will see why real AI (like self-driving cars) still needs human oversight, and how data quality decides results.',
+  learn:['Better data + good training = a more accurate robot.','No AI is 100% accurate, so humans must watch risky decisions.','Overriding a CORRECT AI wastes time; trust, but verify.']}];
+const SIGN={L:{n:'LEFT'},R:{n:'RIGHT'},S:{n:'STOP'}};
+let phase=0,T=0,hp=4,MAXH=4,score=0,over=true,quality=.85,acc=.85,cur=null,cnt={L:0,R:0,S:0},right=0,total=0,warned=false,
+ tr={ep:0,train:[],test:[],peak:0,pe:0,run:false,tries:0,best:0},race=null;
+function cap(t){const c=$('cap');c.style.display=t?'block':'none';c.innerHTML=t||'';}
+function ui(){const h=$('hH');if(!h)return;h.textContent='❤️'.repeat(Math.max(0,hp))+'🖤'.repeat(Math.max(0,MAXH-hp));
+ $('hG').innerHTML=phase===0?`🏷️ <b>${right}</b>/18`:phase===1?`🎯 <b>${Math.round(tr.best*100)}%</b>`:`🏁 <b>${race?Math.min(100,Math.round(race.d/race.len*100)):0}%</b>`;$('hS').textContent=score;}
+function show(id,on){$(id).classList.toggle('on',!!on);}
+function newSample(){const bad=Math.random()<.22;let k;
+ if(bad)cur={bad:true,kind:pick(['blur','banana','cat','dark']),t:0,rot:rnd(-.2,.2)};
+ else{const w=warned?{L:1,R:1,S:2.2}:{L:1.4,R:1.4,S:.45};const tot=w.L+w.R+w.S;let r=Math.random()*tot;k=r<w.L?'L':r<w.L+w.R?'R':'S';
+  cur={k,t:0,rot:rnd(-.25,.25),sc:rnd(.8,1.1),bg:pick(['day','dusk','rain','night'])};}}
+function label(l){if(phase!==0||over||!cur||cur.t<.25)return;const x=A.W/2,y=A.H*.42;total++;
+ const ok=cur.bad?l==='X':l===cur.k;
+ if(ok){if(!cur.bad){cnt[cur.k]++;right++;}score+=100;A.sfx('coin');A.burst(x,y,'#7dffb2',16,240);A.ftext(x,y-90,cur.bad?'BINNED ✔':'LABELLED ✔','#7dffb2',20);}
+ else{hp--;A.sfx('hurt');A.shake(8);A.burst(x,y,'#ff3b5c',16,240);
+  A.toastTip('❌ '+(cur.bad?'That photo is bad data (blurry, dark or not a road sign). Bad data should go in the bin, or it teaches the robot nonsense.':l==='X'?'That was a good, clear photo! Throwing away good data wastes it.':'Wrong label! That sign means '+SIGN[cur.k].n+'. Wrong labels teach the robot wrong lessons.'),4200);}
+ if(!warned&&right>=9&&cnt.S<3){warned=true;A.toastTip('⚖️ <b>Unbalanced data!</b> You have only '+cnt.S+' STOP photos. A robot that rarely sees STOP signs will miss them. Collecting more STOP examples…',5200);}
+ ui();if(hp<=0){finish(false);return;}if(right>=18){finish(true);return;}newSample();}
+document.querySelectorAll('#lbar button').forEach(b=>b.onclick=()=>label(b.dataset.l));
+A.onKey=k=>{if(phase===0)label({arrowleft:'L',a:'L',arrowright:'R',d:'R',s:'S',arrowdown:'S',x:'X',backspace:'X'}[k]);if(phase===2&&(k===' '||k==='o'))override();if(phase===1&&k===' ')stopTrain();};
+/* ---- phase 2 ---- */
+function trainStart(){tr.ep=0;tr.train=[];tr.test=[];tr.pe=ri(13,21);tr.peak=.66+.28*quality;tr.run=true;show('tbtn',true);$('tbtn').textContent='⏹ STOP TRAINING';cap('📈 Stop at the TOP of the green line!');}
+function testAt(e){const p=tr.pe,pk=tr.peak;return e<=p?.35+(pk-.35)*(1-Math.pow(1-e/p,2)):pk-(e-p)*.011-(e-p)*(e-p)*.0009;}
+function stopTrain(){if(phase!==1||!tr.run||over)return;tr.run=false;show('tbtn',false);tr.tries++;const got=tr.test[tr.test.length-1]||0,gap=tr.peak-got;tr.best=Math.max(tr.best,got);
+ const ep=tr.ep|0,early=ep<tr.pe-3,late=ep>tr.pe+3;A.sfx(gap<.04?'level':'click');
+ const msg=gap<.04?'🎯 <b>Perfect timing!</b> You stopped right at the best test score.':early?'⏪ <b>Too early!</b> The robot had not finished learning (underfitting). The green line was still going up.':late?'⏩ <b>Too late!</b> The robot started memorising (overfitting). See how the green line dropped while blue kept rising?':'👍 <b>Close!</b> Just a little off the top of the green line.';
+ const pass=gap<.06;score+=Math.round(got*1000);
+ $('ap').innerHTML=`<div class="k">TRAINING RESULT</div><h3><i>🧠</i>Test score: ${Math.round(got*100)}%</h3><p>${msg}</p><p style="font-size:14px;color:#9aa6c8">Best possible with your data: ${Math.round(tr.peak*100)}%. (Better labels in Phase 1 = higher ceiling.)</p><div class="row">${pass?'<button class="abtn" id="tN">USE THIS BRAIN ▶</button>':''}${tr.tries<3?`<button class="abtn ${pass?'g':''}" id="tR">↻ RETRAIN (${3-tr.tries} left)</button>`:''}</div>`;
+ show('ap',true);const n=$('tN'),r=$('tR');if(n)n.onclick=()=>{A.sfx('click');show('ap',false);acc=tr.best;finish(true);};if(r)r.onclick=()=>{A.sfx('click');show('ap',false);trainStart();};
+ if(!pass&&tr.tries>=3)setTimeout(()=>{show('ap',false);finish(false);},2500);ui();}
+$('tbtn').onclick=stopTrain;
+/* ---- phase 3 ---- */
+function override(){if(phase!==2||over||!race)return;const s=race.sg.find(s=>!s.done&&s.y>-40);if(!s)return;
+ if(s.ov)return;s.ov=true;A.sfx('power');if(s.think===s.k){race.v*=.6;A.toastTip('🤔 The robot was RIGHT that time. Overriding a correct AI costs time. Trust, but verify!',3000);}
+ else{score+=300;A.ftext(A.W/2,A.H*.6,'SAVED!','#7dffb2',26);A.toastTip('✅ Great catch! The robot thought <b>'+SIGN[s.think].n+'</b> but the sign said <b>'+SIGN[s.k].n+'</b>. This is why humans watch AI.',3600);s.think=s.k;}ui();}
+$('ovr').onclick=override;A.onDown=(x,y)=>{if(phase===2&&y>A.H-90)return;};
+function raceStart(){race={d:0,len:5200,v:0,sg:[],next:1.5,rv:[{n:'Rival A',c:'#ff8a2b',t:0,sp:rnd(78,86)},{n:'Rival B',c:'#ff3fa4',t:0,sp:rnd(70,78)}],road:0,lane:0,msg:null,stop:0};show('ovr',true);cap('👀 Real sign vs robot thought. Wrong? OVERRIDE!');}
+/* ---- flow ---- */
+function start(i){phase=i;T=0;hp=MAXH;over=false;show('ap',false);show('lbar',false);show('ovr',false);show('tbtn',false);
+ A.hud(`<div class="pill" id="hH"></div><div class="pill" id="hG"></div><div class="pill">SCORE <b id="hS">0</b></div>`);
+ if(i===0){score=0;cnt={L:0,R:0,S:0};right=0;total=0;warned=false;newSample();show('lbar',true);cap('🏷️ Label every photo · bin the bad ones');}
+ if(i===1){tr.tries=0;tr.best=0;trainStart();}
+ if(i===2){if(!tr.best)acc=.82;raceStart();}
+ A.banner(STAGES[i].name.toUpperCase(),'PHASE '+(i+1)+' OF 3');ui();}
+function finish(win){if(over)return;over=true;show('lbar',false);show('ovr',false);show('tbtn',false);cap('');
+ if(phase===0){quality=clamp(right/Math.max(1,total),0,1)*(cnt.S>=4?1:.85);}
+ let st=1,stats;if(phase===0){const lost=MAXH-hp;st=lost===0?3:lost===1?2:1;stats=[['Labelled',right],['Accuracy',Math.round(right/Math.max(1,total)*100)+'%'],['STOP photos',cnt.S]];}
+ else if(phase===1){st=tr.peak-tr.best<.02?3:tr.peak-tr.best<.04?2:1;stats=[['Test score',Math.round(tr.best*100)+'%'],['Best possible',Math.round(tr.peak*100)+'%'],['Tries',tr.tries]];}
+ else{const pos=race?1+race.rv.filter(r=>r.fin&&r.fin<T).length:3;st=win?4-pos:0;stats=[['Position',win?['1st 🥇','2nd 🥈','3rd 🥉'][pos-1]:'DNF'],['Hearts',hp],['Robot accuracy',Math.round(acc*100)+'%']];if(win)A.banner(pos===1?'YOU WIN THE RACE!':'RACE FINISHED!');}
+ setTimeout(()=>A.end({win,score,coins:Math.round(score/20)+(win?50:5),stars:win?Math.max(1,st):0,stats,title:phase===2?'CRASHED!':phase===1?'BRAIN NOT READY':'DATASET RUINED',why:phase===0?'Too many wrong labels. Wrong labels teach the robot wrong lessons.':phase===1?'Stop when the GREEN (test) line is highest.':'Watch the robot\'s thought bubble and override wrong reads.'}),win?900:500);}
+function update(dt){if(over)return;T+=dt;
+ if(phase===0&&cur)cur.t+=dt;
+ if(phase===1&&tr.run){tr.ep+=dt*2.6;const e=tr.ep;tr.train.push(Math.min(.995,.35+.65*(1-Math.exp(-e/9))));tr.test.push(testAt(e));if(e>40){stopTrain();}}
+ if(phase===2&&race){const r=race;r.road+=r.v*dt;r.stop=Math.max(0,r.stop-dt);const tv=r.stop>0?0:110;r.v+=(tv-r.v)*Math.min(1,dt*1.5);r.d+=r.v*dt;
+  for(const v of r.rv){v.t+=v.sp*dt;if(!v.fin&&v.t>=r.len)v.fin=T;}
+  r.next-=dt;if(r.next<=0&&r.d<r.len-600){r.next=rnd(2.6,3.4);const k=pick(['L','R','S','S','L','R']);const wrong=Math.random()>acc;const think=wrong?pick(['L','R','S'].filter(x=>x!==k)):k;r.sg.push({k,think,y:-60,done:false,ov:false});}
+  const cy=A.H-150;for(const s of r.sg){s.y+=r.v*dt*1.6;if(!s.done&&s.y>=cy-40){s.done=true;
+    if(s.think===s.k){score+=150;r.msg={t:1.2,s:s.k==='S'?'🛑 Stopped safely':s.k==='L'?'↩️ Turned left':'↪️ Turned right',c:'#7dffb2'};if(s.k==='S')r.stop=.6;else r.lane=s.k==='L'?-1:1;A.sfx('coin');}
+    else{hp--;r.v*=.2;r.stop=1;A.sfx('hurt');A.shake(14);A.burst(A.W/2,cy,'#ff3b5c',30,300);r.msg={t:1.4,s:'💥 CRASH!',c:'#ff3b5c'};
+     A.toastTip('❌ The robot read <b>'+SIGN[s.think].n+'</b> but the sign said <b>'+SIGN[s.k].n+'</b>. You needed to OVERRIDE. No AI is 100% accurate!',4200);if(hp<=0){finish(false);return;}}ui();}}
+  r.sg=r.sg.filter(s=>s.y<A.H+80);if(r.msg){r.msg.t-=dt;if(r.msg.t<=0)r.msg=null;}r.lane*=Math.pow(.2,dt);
+  if(Math.floor(T*2)!==Math.floor((T-dt)*2))ui();if(r.d>=r.len)finish(true);}}
+function drawSign(g,x,y,k,s){g.save();g.translate(x,y);g.scale(s,s);g.fillStyle='#777';g.fillRect(-4,10,8,70);
+ if(k==='S'){g.fillStyle='#d6102a';g.beginPath();for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;g.lineTo(Math.cos(a)*44,Math.sin(a)*44-20);}g.closePath();g.fill();g.strokeStyle='#fff';g.lineWidth=4;g.stroke();
+  g.fillStyle='#fff';g.font='900 22px Orbitron,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('STOP',0,-19);}
+ else{g.fillStyle='#1d5fd6';g.beginPath();g.arc(0,-20,42,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=4;g.stroke();g.fillStyle='#fff';g.save();g.translate(0,-20);if(k==='R')g.scale(-1,1);
+  g.beginPath();g.moveTo(-26,0);g.lineTo(-4,-20);g.lineTo(-4,-9);g.lineTo(24,-9);g.lineTo(24,9);g.lineTo(-4,9);g.lineTo(-4,20);g.closePath();g.fill();g.restore();}
+ g.restore();}
+function drawCar(g,x,y,c,s){g.save();g.translate(x,y);g.scale(s,s);g.fillStyle='rgba(0,0,0,.4)';g.fillRect(-24,-36,52,80);const gr=g.createLinearGradient(-22,0,22,0);gr.addColorStop(0,A.shade(c,-40));gr.addColorStop(.5,c);gr.addColorStop(1,A.shade(c,-40));
+ g.fillStyle=gr;g.beginPath();g.roundRect(-22,-40,44,80,12);g.fill();g.fillStyle='#0b1530';g.beginPath();g.roundRect(-16,-24,32,18,5);g.fill();g.beginPath();g.roundRect(-16,14,32,12,4);g.fill();
+ g.fillStyle='#fff8b0';g.fillRect(-18,-42,10,4);g.fillRect(8,-42,10,4);g.fillStyle='#111';g.fillRect(-26,-30,5,16);g.fillRect(21,-30,5,16);g.fillRect(-26,14,5,16);g.fillRect(21,14,5,16);
+ g.font='18px serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.fillText('🤖',0,-14);g.restore();}
+function draw(g){const W=A.W,H=A.H,ac='#14d39a';
+ if(phase===0){const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#071a1c');bg.addColorStop(1,'#0e2f33');if((window.GH3Don&&GH3Don())){g.globalAlpha=.45;}g.fillStyle=bg;g.fillRect(0,0,W,H);g.globalAlpha=1;
+  g.strokeStyle='rgba(20,211,154,.08)';g.lineWidth=1;for(let x=0;x<W;x+=40){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke();}for(let y=0;y<H;y+=40){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();}
+  // balance bars
+  const bx=14,by=110,mx=Math.max(6,cnt.L,cnt.R,cnt.S);[['L','⬅️'],['R','➡️'],['S','🛑']].forEach(([k,e],i)=>{const y=by+i*30;g.font='18px serif';g.textAlign='left';g.textBaseline='middle';g.fillStyle='#fff';g.fillText(e,bx,y);
+   g.fillStyle='rgba(255,255,255,.1)';g.fillRect(bx+28,y-8,110,16);g.fillStyle=k==='S'&&cnt.S<3&&right>5?'#ff8a2b':ac;g.fillRect(bx+28,y-8,110*cnt[k]/mx,16);g.fillStyle='#fff';g.font='700 14px Rajdhani';g.fillText(cnt[k],bx+144,y);});
+  g.font='900 10px Orbitron';g.fillStyle='#9aa6c8';g.textAlign='left';g.fillText('DATASET BALANCE',bx,by-22);
+  if(cur){const cx=W/2,cy=H*.42,k=Math.min(1,cur.t*5),fw=Math.min(300,W*.7),fh=fw*.8;g.save();g.translate(cx,cy);g.rotate(cur.rot*k);g.scale(k,k);
+   g.fillStyle='#fff';g.fillRect(-fw/2-10,-fh/2-10,fw+20,fh+40);const pb=g.createLinearGradient(0,-fh/2,0,fh/2);const cols={day:['#7ec8ff','#cfe9ff'],dusk:['#ff9a5a','#5a3a7a'],rain:['#6a7a8a','#3a4a5a'],night:['#0a1030','#22305a'],x:['#555','#333']};
+   const c=cols[cur.bad?'x':cur.bg];pb.addColorStop(0,c[0]);pb.addColorStop(1,c[1]);g.fillStyle=pb;g.fillRect(-fw/2,-fh/2,fw,fh);
+   g.fillStyle='#3a3a3a';g.fillRect(-fw/2,fh*.2,fw,fh*.3);
+   if(cur.bad){if(cur.kind==='blur'){g.filter='blur(7px)';drawSign(g,0,0,pick(['L','R','S']),fh/170);g.filter='none';}else if(cur.kind==='dark'){drawSign(g,0,0,'S',fh/170);g.fillStyle='rgba(0,0,0,.88)';g.fillRect(-fw/2,-fh/2,fw,fh);}
+    else{g.font=fh*.5+'px serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.fillText(cur.kind==='banana'?'🍌':'🐈',0,0);}}
+   else{drawSign(g,0,-fh*.02,cur.k,fh/170*cur.sc);if(cur.bg==='rain'){g.strokeStyle='rgba(200,220,255,.4)';g.lineWidth=1;for(let i=0;i<40;i++){const x=((i*53)%fw)-fw/2,y=((i*97+T*300)%fh)-fh/2;g.beginPath();g.moveTo(x,y);g.lineTo(x-4,y+12);g.stroke();}}}
+   g.fillStyle='#222';g.font='700 14px Rajdhani';g.textAlign='center';g.fillText('PHOTO #'+(total+1),0,fh/2+16);g.restore();}
+  A.drawHero(W*.85,H-130,1.2,T,{aim:true});return;}
+ if(phase===1){const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#06141a');bg.addColorStop(1,'#0b2228');if((window.GH3Don&&GH3Don())){g.globalAlpha=.45;}g.fillStyle=bg;g.fillRect(0,0,W,H);g.globalAlpha=1;
+  const cx=Math.max(50,W*.08),cw=W-cx*2,ct=120,ch=Math.min(H-260,400),cb=ct+ch;g.fillStyle='rgba(0,0,0,.35)';g.fillRect(cx,ct,cw,ch);g.strokeStyle='rgba(255,255,255,.2)';g.strokeRect(cx,ct,cw,ch);
+  g.font='700 12px Rajdhani';g.fillStyle='#9aa6c8';g.textAlign='right';g.textBaseline='middle';for(let p=40;p<=100;p+=20){const y=cb-(p-30)/70*ch;g.fillText(p+'%',cx-6,y);g.strokeStyle='rgba(255,255,255,.06)';g.beginPath();g.moveTo(cx,y);g.lineTo(cx+cw,y);g.stroke();}
+  g.textAlign='center';g.fillText('TRAINING TIME →',cx+cw/2,cb+16);
+  const X=i=>cx+i/tr.train.length*Math.min(1,tr.ep/40)*cw,Y=v=>cb-(v-.3)/.7*ch;
+  [[tr.train,'#4aa8ff','TRAINING'],[tr.test,'#2be58f','TEST']].forEach(([arr,c,n])=>{if(arr.length<2)return;g.save();g.shadowColor=c;g.shadowBlur=10;g.strokeStyle=c;g.lineWidth=3.5;g.beginPath();arr.forEach((v,i)=>i?g.lineTo(X(i),Y(v)):g.moveTo(X(i),Y(v)));g.stroke();g.restore();
+   const v=arr[arr.length-1];g.fillStyle=c;g.font='900 13px Orbitron';g.textAlign='left';g.fillText(n+' '+Math.round(v*100)+'%',Math.min(X(arr.length-1)+8,cx+cw-140),Y(v)-(n==='TEST'?-14:10));});
+  g.font='900 11px Orbitron';g.fillStyle='#9aa6c8';g.textAlign='left';g.fillText('EPOCH '+Math.floor(tr.ep),cx+8,ct+14);
+  // robot brain
+  const bx=W/2,by=cb+70;g.font='46px serif';g.textAlign='center';g.fillText(tr.run?(T*4%2<1?'🧠':'⚡'):'🧠',bx,by);return;}
+ // phase 3 race
+ const r=race;g.fillStyle=(window.GH3Don&&GH3Don())?'rgba(29,59,26,.4)':'#1d3b1a';g.fillRect(0,0,W,H);const rw=Math.min(360,W*.7),rx=W/2-rw/2;g.fillStyle='#2b2b30';g.fillRect(rx,0,rw,H);
+ g.fillStyle='#ffd24a';g.fillRect(rx+4,0,4,H);g.fillRect(rx+rw-8,0,4,H);g.fillStyle='#fff';const off=r?(r.road*1.6)%60:0;for(let y=-60;y<H;y+=60){g.fillRect(W/2-3,y+off,6,30);}
+ g.fillStyle='#2f5a2a';for(let i=0;i<10;i++){const y=((i*137+(r?r.road*1.6:0))%(H+80))-40;g.font='30px serif';g.fillText('🌳',rx-40-(i%3)*30,y);g.fillText('🌲',rx+rw+40+(i%2)*30,y);}
+ if(r){const cy=H-150;for(const s of r.sg){drawSign(g,rx+rw+26,s.y,s.k,.55);if(!s.done){
+   const bw=120,bxx=W/2+(r.lane*40)-bw/2,byy=cy-140;if(s.y>-20&&s.y<cy){g.fillStyle=s.ov?'rgba(43,229,143,.9)':'rgba(255,255,255,.95)';g.beginPath();g.roundRect(bxx,byy,bw,44,12);g.fill();g.beginPath();g.moveTo(W/2-6,byy+44);g.lineTo(W/2,byy+56);g.lineTo(W/2+6,byy+44);g.fill();
+    g.fillStyle='#111';g.font='700 13px Rajdhani';g.textAlign='center';g.textBaseline='middle';g.fillText('🤖 I see: '+SIGN[s.think].n,bxx+bw/2,byy+22);break;}}}
+  drawCar(g,W/2+r.lane*40,cy,'#14d39a',1.2);
+  if(r.msg){g.font='900 22px Orbitron';g.fillStyle=r.msg.c;g.textAlign='center';g.fillText(r.msg.s,W/2,cy-200);}
+  // progress
+  const px=14,py=110,pw=Math.min(180,W*.32);g.font='900 10px Orbitron';g.fillStyle='#fff';g.textAlign='left';g.fillText('RACE',px,py-14);
+  [['YOU','#14d39a',r.d/r.len],...r.rv.map(v=>[v.n,v.c,v.t/r.len])].forEach(([n,c,p],i)=>{const y=py+i*22;g.fillStyle='rgba(0,0,0,.5)';g.fillRect(px,y,pw,14);g.fillStyle=c;g.fillRect(px,y,pw*Math.min(1,p),14);g.fillStyle='#fff';g.font='700 11px Rajdhani';g.fillText(n,px+4,y+8);});}}
+A.init({bg3d:true,id:'rr',title:'ROBOT RACE<br>TRAINER',tag:'Final project: collect data, train your own robot AI, then race it.',track:'t2',acc:'#14d39a',music:'drive',stages:STAGES,ownBg:true,noEndless:true,unit:'PHASE',
+ shop:[{id:'paint',n:'Racing Stripes',ic:'🏎️',d:'(Cosmetic) Look fast',cost:[200]}],facts:STAGES.flatMap(s=>s.learn),
+ how:'<b>Phase 1:</b> tap LEFT / RIGHT / STOP for each photo, or BAD DATA for blurry or wrong ones. <b>Phase 2:</b> press STOP TRAINING when the green line is highest. <b>Phase 3:</b> press OVERRIDE (or Space) when the robot reads a sign wrong.',
+ chapterFor:i=>i===2?'t2a':null,start:i=>start(i)});
+A.loop(update,draw);
+})();
+</script></body></html>

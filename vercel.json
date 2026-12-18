@@ -1,0 +1,90 @@
+{
+  "cleanUrls": false,
+  "regions": [
+    "hnd1"
+  ],
+  "functions": {
+    "api/**/*.js": {
+      "maxDuration": 30
+    }
+  },
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/config",
+      "destination": "/api/gh?r=config"
+    },
+    {
+      "source": "/api/otp/request",
+      "destination": "/api/gh?r=otp-request"
+    },
+    {
+      "source": "/api/otp/verify",
+      "destination": "/api/gh?r=otp-verify"
+    },
+    {
+      "source": "/api/me",
+      "destination": "/api/gh?r=me"
+    },
+    {
+      "source": "/api/unsubscribe",
+      "destination": "/api/gh?r=unsubscribe"
+    },
+    {
+      "source": "/api/event",
+      "destination": "/api/gh?r=event"
+    },
+    {
+      "source": "/applink/subscription",
+      "destination": "/api/gh?r=cb-subscription"
+    },
+    {
+      "source": "/applink/sms",
+      "destination": "/api/gh?r=cb-sms"
+    },
+    {
+      "source": "/applink/sms/report",
+      "destination": "/api/gh?r=cb-sms-report"
+    },
+    {
+      "source": "/api/lb/submit",
+      "destination": "/api/gh?r=lb-submit"
+    },
+    {
+      "source": "/api/lb/top",
+      "destination": "/api/gh?r=lb-top"
+    },
+    {
+      "source": "/api/admin/stats",
+      "destination": "/api/gh?r=admin-stats"
+    },
+    {
+      "source": "/api/admin/ip",
+      "destination": "/api/gh?r=admin-ip"
+    },
+    {
+      "source": "/api/admin/sub",
+      "destination": "/api/gh?r=admin-sub"
+    },
+    {
+      "source": "/api/cron/sweep",
+      "destination": "/api/gh?r=cron-sweep"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/sweep",
+      "schedule": "0 21 * * *"
+    }
+  ]
+}

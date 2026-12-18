@@ -1,0 +1,62 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Data Snake · GamingHero</title>
+<link rel="stylesheet" href="arcade.css"></head><body>
+<script src="bgmap.js"></script><script src="../briefs.js"></script><script src="arcade.js"></script><script src="minikit.js"></script>
+<script>
+(function(){
+const A=AR,M=MK,S=M.S,{rnd,ri,pick,clamp}=A;
+/* SNAKE: steer a growing data-snake. Eat the good things, avoid the bad ones. */
+const STAGES=[
+ {id:'t1c5',tr:'t1',name:'Data Runner',ic:'🌐',head:'SAFE BROWSING',intro:'Your snake is surfing the web! Eat the SAFE links and smart habits to grow. Avoid fake sites, scary pop-ups and dodgy downloads.',goal:'Eat 14 safe things',tip:'Read every address carefully. One wrong letter (faceb00k) means a fake site.',n:14,
+  learn:['Check the web address: real spelling and https.','Scary "virus" pop-ups are fake. Close them with the browser.','Never download "cracked" apps. They often hide malware.'],
+  ok:[['🔒','https://bkash.com','Real address, padlock, correct spelling.'],['🏦','Official bank app','The official app is safer than links.'],['🔖','Your own bookmark','Bookmarks avoid typo traps.'],['🔄','Update the browser','Updates fix security holes.'],['🚪','"Not secure"? Leave','Leaving unsafe pages is smart.'],['✖️','Close pop-up safely','Close pop-ups with the browser, not their buttons.']],
+  no:[['🎁','free-iphone-win.xyz','Free prizes from strange sites are scams.'],['🦠','"Your phone has a VIRUS!"','Scary pop-ups are fake. Just close them.'],['🔤','faceb00k-login.com','Zeros instead of Os: a fake site.'],['💾','"Cracked" app download','Cracked apps often carry malware.'],['🔔','"Allow notifications" spam','Spam sites use notifications to push scams.']]},
+ {id:'t2c5',tr:'t2',name:'Memory Trap',ic:'⛓️',head:'DON\'T OVERFIT',intro:'Feed your AI snake lots of DIFFERENT examples. Eating the SAME example twice in a row makes it memorise instead of learn. That is overfitting!',goal:'Eat 14 varied examples',tip:'Always pick a DIFFERENT example from the last one you ate. Avoid copies and repeats.',n:14,variety:true,
+  learn:['Overfitting = the AI memorises its training examples instead of learning the pattern.','Varied, fresh data helps it learn the real pattern.','A big gap between training score and test score is the warning sign.'],
+  ok:[['🐱','cat photo','A new example: good variety.'],['🐈‍⬛','black cat','Different colour: good variety.'],['😺','cartoon cat','Different style: good variety.'],['🐈','cat outdoors','Different place: good variety.'],['😼','cat at night','Different light: good variety.'],['🙀','surprised cat','Different face: good variety.']],
+  no:[['📋','Exact copy of old data','Copies make the AI memorise, not learn.'],['🔁','Same photo, 100 times','Repeats cause overfitting.'],['🧠','"Memorise the answers"','Memorising is not understanding.'],['📉','100% train, 40% test','That gap is the sign of overfitting.']]},
+ {id:'t3c6',tr:'t3',name:'Sidekick Quest',ic:'🤖',head:'SMART AI HABITS',good:true,intro:'Grow your AI sidekick by eating SMART ways to use AI for study and work. Avoid the bad habits: cheating, oversharing and blind trust.',goal:'Eat 14 smart habits',tip:'AI should help YOU learn and work better, not do the work for you or see your private data.',n:14,
+  learn:['Use AI to explain, quiz you, plan and give feedback.','Never hand in AI work as your own.','AI can be wrong: double-check important facts.'],
+  ok:[['🧑‍🏫','"Explain like I\'m 12"','Using AI to understand is a great use.'],['❓','"Quiz me on Chapter 3"','Practice questions help you learn.'],['🗂️','"Make a study plan"','AI is great at planning.'],['✍️','"Check my grammar"','Feedback helps you improve your own work.'],['💡','"Give me ideas"','Brainstorming with AI is smart.'],['🔍','Double-check its facts','AI can be wrong. Always check.']],
+  no:[['📄','Hand in AI work as mine','That is cheating, and you learn nothing.'],['🪪','Paste my NID number','Never share private ID details.'],['🩺','Trust AI over a doctor','For health, talk to a real doctor.'],['🙈','Never check answers','AI can make things up.'],['🔑','Share my school login','Keep your passwords private.']]},
+ {id:'t4c4',tr:'t4',name:'Poisoned Well',ic:'☠️',head:'CLEAN DATA ONLY',intro:'An attacker is dropping POISONED data into the well that trains the AI. Eat only clean, checked data. One bite of poison and the AI learns bad behaviour!',goal:'Eat 14 clean data drops',tip:'Clean data comes from trusted, checked sources. Unknown or flipped data is suspicious.',n:14,
+  learn:['Data poisoning = sneaking bad data into AI training.','Poison can hide a "backdoor" that makes AI misbehave on command.','Use trusted sources and test data before training.'],
+  ok:[['💧','Clean data','Clean, checked data keeps AI healthy.'],['✅','Verified source','Data from trusted sources is safer.'],['🧪','Tested sample','Testing data before training catches poison.'],['📊','Balanced dataset','Balanced data is fairer and safer.'],['🔏','Signed dataset','A signature shows it was not tampered with.']],
+  no:[['☠️','Poisoned sample','Poisoned data secretly teaches AI bad behaviour.'],['🐍','Flood of fake reviews','Mass fake data can twist an AI.'],['🕳️','Backdoor trigger','A hidden trigger makes AI misbehave on command.'],['🏷️','Flipped labels','Attackers flip labels to confuse the model.'],['❓','Unknown source','Data from unknown sources may be poisoned.']]}];
+let st,OK,NO,cs=40,cols=10,rows=10,ox=0,oy=0,snake=[],dir=[1,0],nd=[1,0],step=0,T=0,food=[],last=null,grow=0,flash=0;
+function layout(){const W=A.W,H=A.H,top=96;cs=Math.max(34,Math.min(54,Math.floor(Math.min(W,H-top)/11)));cols=Math.floor((W-16)/cs);rows=Math.floor((H-top-16)/cs);ox=(W-cols*cs)/2;oy=top+(H-top-rows*cs)/2;}
+function freeCell(){for(let k=0;k<200;k++){const x=ri(0,cols-1),y=ri(1,rows-1);if(snake.some(s=>s[0]===x&&s[1]===y))continue;if(food.some(f=>Math.abs(f.x-x)<3&&Math.abs(f.y-y)<2))continue;const h=snake[0];if(h&&Math.abs(h[0]-x)+Math.abs(h[1]-y)<3)continue;return [x,y];}return [ri(0,cols-1),ri(0,rows-1)];}
+function addFood(good){const c=freeCell();let it=pick(good?OK:NO);if(good&&st.variety&&last&&it===last&&OK.length>1)it=pick(OK.filter(o=>o!==last));food.push(Object.assign({x:c[0],y:c[1],t:0},it,{src:it}));}
+function fill(){const g=food.filter(f=>f.good).length,b=food.length-g;for(let i=g;i<3;i++)addFood(true);for(let i=b;i<(S.endless?2+Math.min(3,S.t/30|0):2);i++)addFood(false);}
+function start(s,endless){st=s;OK=M.items(s.ok,true);NO=M.items(s.no,false);layout();const cx=cols/2|0,cy=rows/2|0;snake=[[cx,cy],[cx-1,cy],[cx-2,cy]];dir=[1,0];nd=[1,0];food=[];last=null;grow=0;T=0;step=0;
+ M.reset(s,endless,{goal:s.n,time:90});fill();A.toastTip('<b>Swipe</b> (or arrow keys) to steer. Eat the <b>good</b> things!',3200);}
+function turn(d){const m={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[d];if(!m)return;if(m[0]===-dir[0]&&m[1]===-dir[1])return;nd=m;}
+A.onSwipe=turn;A.onKey=k=>{turn({arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left',a:'left',arrowright:'right',d:'right'}[k]);};
+A.onTap=(x,y)=>{if(!snake.length)return;const h=snake[0],hx=ox+(h[0]+.5)*cs,hy=oy+(h[1]+.5)*cs,dx=x-hx,dy=y-hy;
+ if(dir[0]!==0)turn(dy<0?'up':'down');else turn(dx<0?'left':'right');};
+function update(dt){if(!M.tick(dt))return;T+=dt;flash=Math.max(0,flash-dt);for(const f of food)f.t+=dt;
+ step+=dt;const iv=.2/M.speed()/Math.min(1.6,(1+T/200)*S.diff);if(step<iv)return;step=0;dir=nd;
+ const h=snake[0],n=[(h[0]+dir[0]+cols)%cols,(h[1]+dir[1]+rows)%rows];
+ const hitSelf=snake.findIndex((s,i)=>i>0&&s[0]===n[0]&&s[1]===n[1]);
+ snake.unshift(n);if(grow>0)grow--;else snake.pop();
+ const px=ox+(n[0]+.5)*cs,py=oy+(n[1]+.5)*cs;
+ if(hitSelf>0){snake=snake.slice(0,Math.max(3,hitSelf));flash=.4;M.bad(px,py,'You bumped into your own tail! Plan your turns.');}
+ const fi=food.findIndex(f=>f.x===n[0]&&f.y===n[1]);
+ if(fi>=0){const f=food[fi];food.splice(fi,1);
+  if(f.good){if(st.variety&&last===f.src){flash=.4;M.bad(px,py,'Same example twice in a row: the AI starts memorising instead of learning!',f.l);}else{grow+=1;M.good(px,py,f);}last=f.src;}
+  else{flash=.4;if(snake.length>4)snake.length-=2;M.bad(px,py,f.why,f.l);}
+  if(!S.over)fill();}}
+function draw(g){if(!st){M.veil(g,.4);return;}M.veil(g,.45);const acc=M.TC[st?st.tr:'t1'];
+ g.strokeStyle='rgba(255,255,255,.05)';g.lineWidth=1;for(let x=0;x<=cols;x++){g.beginPath();g.moveTo(ox+x*cs,oy);g.lineTo(ox+x*cs,oy+rows*cs);g.stroke();}
+ for(let y=0;y<=rows;y++){g.beginPath();g.moveTo(ox,oy+y*cs);g.lineTo(ox+cols*cs,oy+y*cs);g.stroke();}
+ g.strokeStyle=acc;g.globalAlpha=.5;g.lineWidth=2;g.strokeRect(ox,oy,cols*cs,rows*cs);g.globalAlpha=1;
+ // snake
+ for(let i=snake.length-1;i>=0;i--){const s=snake[i],x=ox+s[0]*cs,y=oy+s[1]*cs,k=1-i/(snake.length+4);
+  g.fillStyle=flash>0&&(flash*20|0)%2?'#ff3b5c':i===0?'#fff':acc;g.globalAlpha=i===0?1:.55+.45*k;g.save();if(i===0){g.shadowColor=acc;g.shadowBlur=18;}
+  const sc2=flash>0&&(flash*20|0)%2?'#ff3b5c':i===0?'#e8f0ff':acc;if(!M.slab(g,x+2,y+2,cs-4,cs-4,sc2,{glow:i===0?.3:.2})){g.beginPath();g.roundRect(x+3,y+3,cs-6,cs-6,cs*.3);g.fill();}g.restore();g.globalAlpha=1;
+  if(i===0){g.fillStyle='#0a0f22';const ex=dir[0],ey=dir[1];for(const sgn of[-1,1]){g.beginPath();g.arc(x+cs/2+ex*cs*.15+(ey?sgn*cs*.18:0),y+cs/2+ey*cs*.15+(ex?sgn*cs*.18:0),cs*.08,0,7);g.fill();}}}
+ // food
+ const sc=cs/58;for(const f of food){const x=ox+(f.x+.5)*cs,y=oy+(f.y+.5)*cs,b=1+Math.sin(f.t*4)*.05;M.drawItem(g,x,y-cs*.05,f,sc*b*Math.min(1,f.t*4));}}
+M.run({id:'ds',title:'DATA<br>SNAKE',tag:'Eat the good stuff. Grow smarter.',music:'drive',stages:STAGES,
+ how:'<b>Swipe</b> (or use arrow keys / WASD, or tap the side you want to turn to) to steer the snake. Eat the <b>good</b> things to grow. Eating a <b>bad</b> one or your own tail costs a ❤️. The edges wrap around.',start,update,draw});
+})();
+</script></body></html>

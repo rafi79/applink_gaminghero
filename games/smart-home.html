@@ -1,0 +1,111 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Smart Home Defender · GamingHero</title>
+<link rel="stylesheet" href="arcade.css"><link rel="stylesheet" href="advkit.css"></head><body>
+<div class="cap" id="cap" style="display:none"></div><div class="ap" id="ap"></div>
+<script src="bgmap.js"></script><script src="../briefs.js"></script><script src="arcade.js"></script>
+<script>
+(function(){
+const A=AR,{rnd,ri,pick,clamp,esc,$}=A;
+/* FINAL PROJECT (Cybersecurity): build your own smart home, secure every device, patch it, then survive a hacker attack night. */
+const DEV=[
+ {id:'router',e:'📶',n:'WiFi Router',q:'Your new router came with the password "admin". What do you do?',o:[['Change it to a long passphrase',1,'Default passwords are listed on the internet. Changing it is step one for any device.'],['Keep "admin", it is easy to remember',0,'Default passwords are public. Anyone nearby could take over your WiFi.'],['Turn the WiFi password off',0,'An open network lets anyone join and spy on your traffic.']]},
+ {id:'cam',e:'📹',n:'Home Camera',q:'The home camera streams over the internet. How do you set it up?',o:[['Update it and set a strong password',1,'Old cameras on default passwords get hacked, and strangers can watch.'],['Share the live link in the family group',0,'Links get forwarded. Never share live camera links.'],['Leave the factory settings',0,'Factory settings are the first thing hackers try.']]},
+ {id:'lock',e:'🔐',n:'Smart Door Lock',q:'The smart lock is controlled by an app. Best protection?',o:[['Turn on 2-step login in its app',1,'Even with your password, a thief also needs your phone.'],['Use 1234 as the door PIN',0,'1234 is the most guessed PIN in the world.'],['Post the door code in the group chat',0,'Group chats get shared and hacked. Keep codes private.']]},
+ {id:'pc',e:'💻',n:'Family Laptop',q:'The laptop holds all your family photos and school work. What do you set up?',o:[['Automatic backups + updates ON',1,'Backups mean ransomware can never hold your files hostage. Updates close holes.'],['Turn off updates, they are annoying',0,'Updates fix security holes that attackers use.'],['Install a "cracked" paid app for free',0,'Cracked apps are a top way malware gets in.']]},
+ {id:'phone',e:'📱',n:'Your Phone',q:'You want new games on your phone. What is the safe rule?',o:[['Only install from the official app store',1,'Official stores check apps for malware. Random downloads do not.'],['Allow "unknown sources" for free games',0,'Unknown sources are where fake, infected apps live.'],['Give every app every permission',0,'Apps should only get the permissions they really need.']]},
+ {id:'tv',e:'📺',n:'Smart TV',q:'Smart TVs and toys are often weakly protected. How do you connect them?',o:[['Put them on a separate guest network',1,'If the TV is hacked, the attacker still can\'t reach your laptop and phone.'],['Use the same password as your email',0,'Reusing passwords means one leak opens everything.'],['Turn off the TV\'s updates',0,'Without updates, known holes stay open forever.']]}];
+const STAGES=[
+ {name:'Build & Secure',ic:'🏗️',head:'PHASE 1 · BUILD YOUR SMART HOME',good:true,intro:'You just moved into your own smart home: router, camera, smart lock, laptop, phone and TV. Hackers love badly set-up devices. Tap each device and set it up the SAFE way.',goal:'Secure all 6 devices',tip:'Right first time = a GOLD shield that blocks 2 attacks later. Think before you tap!',gain:'You will know exactly how to set up any new router, camera, phone or laptop safely, at home or for your family.',
+  learn:['Change default passwords on every new device.','Turn on 2-step login, updates and backups.','Keep smart TVs and toys on a separate guest network.']},
+ {name:'Patch Night',ic:'🔄',head:'PHASE 2 · UPDATE YOUR HOME',intro:'Update alerts pop up all over the house. REAL updates come from Settings or the official store: tap them to install. FAKE updates come from pop-ups and strange websites: don\'t touch them!',goal:'Install 10 real updates',tip:'Real updates: Settings, official store, the maker\'s own app. Fake: "Flash Player", free antivirus .exe, weird websites.',gain:'Fake update pop-ups are one of the most common ways malware gets in. Now you can tell the real ones apart.',
+  learn:['Real updates come from Settings or the official app store.','Pop-ups telling you to "update now" from a website are fake.','Updates fix security holes, so install real ones quickly.']},
+ {name:'Attack Night',ic:'🌩️',head:'PHASE 3 · SURVIVE THE ATTACK',intro:'Midnight. Hackers attack your home! Tap the attackers to zap them before they reach a device. Your shields from Phase 1 block hits. At the end, the RANSOMWARE KING comes for your laptop…',goal:'Survive the attack and stop the Ransomware King',tip:'Zap attackers heading for unshielded devices first. Your laptop backup is your secret weapon against ransomware.',gain:'You will understand how all the security habits work together, and why backups beat ransomware.',
+  learn:['Good settings (shields) stop most attacks automatically.','Defence in depth: many layers are stronger than one.','Backups make ransomware powerless: you just restore your files.']}];
+let base={},phase=0,T=0,hp=5,MAXH=5,score=0,over=true,shield={},first=0,tries={},open=null,pops=[],spw=0,patched=0,threats=[],boss=null,bossDone=false,stars=[],R={},zap=[];
+DEV.forEach(d=>shield[d.id]=1);
+const REAL=[['📦','Update in Settings'],['🛡️','Official security patch'],['🏪','App Store update'],['🔄','Maker\'s own app update']];
+const FAKE=[['⚠️','"Flash Player" update!','Flash Player is dead. This is a fake update with malware.'],['🎁','Free antivirus .exe','Random "free antivirus" downloads are often malware.'],['🔥','Update at free-upd.xyz','Updates never come from strange websites.'],['📣','"Your TV is infected!"','Scary pop-ups are fake. Real devices update from Settings.']];
+const ATK=[['🤖','Password guesser','Strong, unique passwords stop guessers.'],['🎣','Phishing link','Smart users don\'t click strange links.'],['🐛','Worm','Updates and a separate network stop worms spreading.'],['👁️','Spy bot','Strong camera passwords keep spies out.']];
+function layout(){const W=A.W,H=A.H,P=W<H*.8,C=P?2:3,RW=P?3:2,hw=Math.min(W*.94,860),hh=Math.min(H-(P?230:200),hw*(P?1.45:.62)),hx=(W-hw)/2,hy=H-50-hh;R={hx,hy,hw,hh,roof:Math.min(110,hh*(P?.16:.28))};
+ DEV.forEach((d,i)=>{const c=i%C,r=i/C|0,rw=hw/C,rh=hh/RW;d.rx=hx+c*rw;d.ry=hy+r*rh;d.rw=rw;d.rh=rh;d.x=d.rx+rw/2;d.y=d.ry+rh/2+4;});}
+A.onResize=layout;
+function cap(t){const c=$('cap');c.style.display=t?'block':'none';c.innerHTML=t||'';}
+function hud(){A.hud(`<div class="pill" id="hH"></div><div class="pill" id="hG"></div><div class="pill">SCORE <b id="hS">0</b></div>`);ui();}
+function ui(){const h=$('hH');if(!h)return;h.textContent=phase===0?'🏠 BUILD':'❤️'.repeat(Math.max(0,hp))+'🖤'.repeat(Math.max(0,MAXH-hp));
+ $('hG').innerHTML=phase===0?`🛡️ <b>${DEV.filter(d=>tries[d.id]==='done').length}</b>/6`:phase===1?`🔄 <b>${patched}</b>/10`:boss?`💀 <b>${boss.hp}</b>`:`⏱ <b>${Math.max(0,Math.ceil(45-T))}</b>s`;$('hS').textContent=score;}
+function start(i){phase=i;T=0;hp=MAXH;over=false;pops=[];threats=[];boss=null;bossDone=false;patched=0;spw=1;zap=[];closeP();layout();
+ stars=Array.from({length:60},()=>({x:Math.random(),y:Math.random()*.5,s:rnd(.4,1.6)}));
+ if(i===0){score=0;first=0;tries={};DEV.forEach(d=>shield[d.id]=0);}
+ if(i>0)DEV.forEach(d=>{shield[d.id]=base[d.id]||1;});
+ hud();cap(i===0?'👆 Tap a device to set it up safely':i===1?'👆 Tap REAL updates · ignore the fakes':'⚡ Tap attackers to zap them!');
+ A.banner(STAGES[i].name.toUpperCase(),'PHASE '+(i+1)+' OF 3');}
+function closeP(){$('ap').classList.remove('on');open=null;}
+function ask(d){if(tries[d.id]==='done')return;open=d;A.sfx('click');tries[d.id]=tries[d.id]||0;const opts=d.o.map((o,k)=>[o,k]).sort(()=>Math.random()-.5);
+ $('ap').innerHTML=`<div class="k">SET UP · ${esc(d.n.toUpperCase())}</div><h3><i>${d.e}</i>${esc(d.n)}</h3><p>${esc(d.q)}</p><div class="opts">${opts.map(([o,k])=>`<button class="opt" data-k="${k}">${esc(o[0])}</button>`).join('')}</div><div class="why" id="apW"></div><div class="row" id="apR"><button class="abtn g" id="apX">LATER</button></div>`;
+ $('ap').classList.add('on');$('apX').onclick=()=>{A.sfx('click');closeP();};
+ $('ap').querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const o=d.o[+b.dataset.k],w=$('apW');
+  if(o[1]){b.classList.add('ok');w.className='why ok';const gold=tries[d.id]===0;shield[d.id]=gold?2:1;base[d.id]=shield[d.id];if(gold)first++;tries[d.id]='done';score+=gold?300:150;
+   w.innerHTML=`✅ <b>${gold?'GOLD SHIELD!':'Secured.'}</b> ${esc(o[2])}`;A.sfx(gold?'level':'coin');A.burst(d.x,d.y,'#ffd24a',24,260);A.ring(d.x,d.y,gold?'#ffd24a':'#7dd3ff',90);
+   $('ap').querySelectorAll('.opt').forEach(x=>x.disabled=true);$('apR').innerHTML='<button class="abtn" id="apN">CONTINUE ▶</button>';$('apN').onclick=()=>{A.sfx('click');closeP();check1();};ui();}
+  else{b.classList.add('no');b.disabled=true;tries[d.id]++;w.className='why no';w.innerHTML=`❌ ${esc(o[2])} Try again!`;A.sfx('bad');A.shake(6);}});}
+function check1(){if(DEV.every(d=>tries[d.id]==='done'))finish(true);}
+function finish(win){if(over)return;over=true;closeP();cap('');const lost=MAXH-hp,st=phase===0?(first>=6?3:first>=4?2:1):(lost===0?3:lost<=2?2:1);
+ if(win){A.banner(phase===2?'HOME DEFENDED!':'PHASE CLEAR!');}
+ const stats=phase===0?[['Gold shields',first+'/6'],['Score',score],['Devices',6]]:phase===1?[['Updates',patched],['Hearts',hp],['Score',score]]:[['Hearts left',hp],['Score',score],['Ransomware','STOPPED']];
+ setTimeout(()=>A.end({win,score,coins:Math.round(score/20)+(win?50:5),stars:win?st:0,stats,title:'HOME HACKED!',why:phase===1?'A fake update got in. Real updates come from Settings or the official store.':'Too many attacks got through. Better settings = stronger shields.'}),win?900:500);}
+function hurt(x,y,why){hp--;A.sfx('hurt');A.shake(10);A.burst(x,y,'#ff3b5c',18,260);if(why)A.toastTip('❌ '+why,3600);ui();if(hp<=0)finish(false);}
+function devAt(x,y){return DEV.find(d=>x>d.rx&&x<d.rx+d.rw&&y>d.ry&&y<d.ry+d.rh);}
+A.onDown=(x,y)=>{if(over)return;
+ if(phase===0){const d=devAt(x,y);if(d)ask(d);return;}
+ if(phase===1){const p=pops.find(p=>!p.dead&&Math.abs(x-p.x)<p.w/2+8&&Math.abs(y-p.y)<26);if(!p)return;p.dead=true;
+  if(p.real){patched++;score+=120;A.sfx('coin');A.burst(p.x,p.y,'#7dffb2',14,200);A.ftext(p.x,p.y-24,'INSTALLED','#7dffb2',16);ui();if(patched>=10)finish(true);}
+  else hurt(p.x,p.y,p.why);return;}
+ if(phase===2){zap.push({x,y,t:.2});if(boss&&Math.hypot(x-boss.x,y-boss.y)<60){boss.hp--;score+=40;A.sfx('hit');A.burst(x,y,'#ffd24a',8,200);ui();if(boss.hp<=0){A.burst(boss.x,boss.y,'#ffd24a',60,400,8);A.ring(boss.x,boss.y,'#fff',160);A.sfx('boom');score+=1000;A.toastTip('💀 You destroyed the Ransomware King before it even reached your files!',3500);boss=null;bossDone=true;ui();setTimeout(()=>finish(true),800);}return;}
+  let best=null,bd=50;for(const t of threats){const d=Math.hypot(x-t.x,y-t.y);if(d<bd){bd=d;best=t;}}
+  if(best){threats.splice(threats.indexOf(best),1);score+=60;A.sfx('kill');A.burst(best.x,best.y,'#7dd3ff',14,220);A.ftext(best.x,best.y-20,'ZAP!','#7dd3ff',16);ui();}}};
+function update(dt){if(over)return;T+=dt;const W=A.W,H=A.H;for(const z of zap)z.t-=dt;zap=zap.filter(z=>z.t>0);
+ if(phase===1){spw-=dt;if(spw<=0){spw=rnd(.6,1);const d=pick(DEV),real=Math.random()<.55,r=real?pick(REAL):pick(FAKE);
+   if(!pops.some(p=>p.d===d&&!p.dead)){const lab=r[0]+' '+r[1];A.g.font='700 15px Rajdhani,sans-serif';pops.push({d,real,lab,why:r[2],x:d.x,y:d.y-d.rh*.32,w:A.g.measureText(lab).width+24,t:0,life:rnd(2,2.8)});}}
+  for(const p of pops)p.t+=dt;pops=pops.filter(p=>!p.dead&&p.t<p.life);}
+ if(phase===2){if(Math.floor(T*4)!==Math.floor((T-dt)*4))ui();
+  spw-=dt;if(!bossDone&&spw<=0){spw=rnd(.7,1.15)/(1+T/60);const d=pick(DEV),side=ri(0,2),a=pick(ATK);const sx=side===0?-30:side===1?W+30:rnd(0,W),sy=side===2?-30:rnd(70,H*.6);threats.push({x:sx,y:sy,d,a,sp:rnd(55,85)});}
+  if(T>45&&!boss&&!bossDone){const pc=DEV.find(d=>d.id==='pc');boss={x:W/2,y:-60,hp:14,d:pc,t:0};A.banner('RANSOMWARE KING','IT WANTS YOUR FILES!');A.sfx('boom');A.shake(14);ui();}
+  for(let i=threats.length-1;i>=0;i--){const t=threats[i],dx=t.d.x-t.x,dy=t.d.y-t.y,l=Math.hypot(dx,dy);if(l<26){threats.splice(i,1);
+    if(shield[t.d.id]>0){shield[t.d.id]--;A.sfx('place');A.ring(t.d.x,t.d.y,'#7dd3ff',70);A.ftext(t.d.x,t.d.y-40,'BLOCKED','#7dd3ff',16);A.toastTip('🛡️ <b>'+t.a[1]+'</b> blocked! '+t.a[2],2600);}
+    else hurt(t.d.x,t.d.y,t.a[1]+' hit your '+t.d.n+'! '+t.a[2]);continue;}t.x+=dx/l*t.sp*dt;t.y+=dy/l*t.sp*dt;}
+  if(boss){boss.t+=dt;const dx=boss.d.x-boss.x,dy=boss.d.y-boss.y,l=Math.hypot(dx,dy);if(l<40){A.burst(boss.x,boss.y,'#7dffb2',50,300,7);A.sfx('level');
+    A.toastTip('💾 <b>Backup restored!</b> The Ransomware King locked your laptop, but you just restored your files from backup. Ransomware has no power over people with backups!',5200);boss=null;bossDone=true;score+=500;threats.length=0;ui();setTimeout(()=>finish(true),1400);}
+   else{boss.x+=dx/l*32*dt;boss.y+=dy/l*32*dt;}}}}
+function draw(g){const W=A.W,H=A.H;if(!R.hw)layout();
+ const sky=g.createLinearGradient(0,0,0,H);if(phase===2){sky.addColorStop(0,'#1a0612');sky.addColorStop(1,'#2a0d1c');}else{sky.addColorStop(0,'#050a24');sky.addColorStop(1,'#16224a');}if((window.GH3Don&&GH3Don())){g.globalAlpha=.35;}g.fillStyle=sky;g.fillRect(0,0,W,H);g.globalAlpha=1;
+ g.fillStyle='#fff';for(const s of stars){g.globalAlpha=.4+.4*Math.sin(T*2+s.x*20);g.fillRect(s.x*W,s.y*H,s.s,s.s);}g.globalAlpha=1;
+ if(!(window.GH3Don&&GH3Don())){g.save();g.shadowColor='#fff8d0';g.shadowBlur=40;g.fillStyle='#fff4c8';g.beginPath();g.arc(W*.85,90,30,0,7);g.fill();g.restore();}
+ if(phase===2&&Math.random()<.01){g.fillStyle='rgba(255,255,255,.15)';g.fillRect(0,0,W,H);}
+ g.fillStyle='#0c1a14';g.fillRect(0,H-50,W,50);g.fillStyle='#173326';g.fillRect(0,H-50,W,4);
+ const {hx,hy,hw,hh,roof}=R;
+ g.fillStyle='#2a1f3d';g.beginPath();g.moveTo(hx-20,hy);g.lineTo(hx+hw/2,hy-roof);g.lineTo(hx+hw+20,hy);g.closePath();g.fill();g.strokeStyle='#4a3a6a';g.lineWidth=3;g.stroke();
+ g.font=Math.min(32,roof*.4)+'px serif';g.textAlign='center';g.textBaseline='middle';g.fillText(phase===2&&!bossDone?'🚨':'🏠',hx+hw/2,hy-roof*.45);
+ for(const d of DEV){const lit=phase===0?(tries[d.id]==='done'):true;const rg=g.createLinearGradient(0,d.ry,0,d.ry+d.rh);rg.addColorStop(0,lit?'#3b3160':'#1a1630');rg.addColorStop(1,lit?'#5a4a2a':'#221c34');g.fillStyle=rg;g.fillRect(d.rx,d.ry,d.rw,d.rh);
+  g.strokeStyle='#120d22';g.lineWidth=4;g.strokeRect(d.rx,d.ry,d.rw,d.rh);
+  const pulse=phase===0&&tries[d.id]!=='done'?1+Math.sin(T*5)*.06:1;const r=Math.min(d.rw,d.rh)*.26*pulse;
+  g.fillStyle='rgba(255,255,255,.08)';g.beginPath();g.arc(d.x,d.y-8,r,0,7);g.fill();
+  g.font=r*1.1+'px serif';g.fillStyle='#fff';g.fillText(d.e,d.x,d.y-6);
+  const sh=shield[d.id];if(sh>0){g.save();g.shadowColor=sh>1?'#ffd24a':'#7dd3ff';g.shadowBlur=14;g.strokeStyle=sh>1?'#ffd24a':'#7dd3ff';g.lineWidth=3;g.beginPath();g.arc(d.x,d.y-8,r+8,0,7);g.stroke();if(sh>1){g.beginPath();g.arc(d.x,d.y-8,r+14,0,7);g.stroke();}g.restore();}
+  else if(phase>0){g.strokeStyle='rgba(255,59,92,.6)';g.setLineDash([5,5]);g.lineWidth=2;g.beginPath();g.arc(d.x,d.y-8,r+8,0,7);g.stroke();g.setLineDash([]);}
+  g.font=`700 ${Math.max(12,Math.min(16,d.rw*.09))}px Rajdhani,sans-serif`;g.fillStyle=phase===0&&tries[d.id]!=='done'?'#ffd24a':'#dfe6ff';g.fillText((phase===0&&tries[d.id]!=='done'?'⚙️ ':'')+d.n,d.x,d.ry+d.rh-14);}
+ if(phase===1)for(const p of pops){const k=Math.min(1,p.t*6,(p.life-p.t)*4);g.save();g.globalAlpha=k;g.translate(p.x,p.y);
+  g.fillStyle='rgba(8,12,30,.95)';g.strokeStyle='rgba(255,255,255,.6)';g.lineWidth=2;g.beginPath();g.roundRect(-p.w/2,-17,p.w,34,10);g.fill();g.stroke();
+  g.beginPath();g.moveTo(-6,17);g.lineTo(0,25);g.lineTo(6,17);g.fill();g.font='700 15px Rajdhani,sans-serif';g.fillStyle='#fff';g.fillText(p.lab,0,1);
+  g.fillStyle='rgba(255,255,255,.25)';g.fillRect(-p.w/2+8,12,(p.w-16)*(1-p.t/p.life),2);g.restore();}
+ if(phase===2){for(const t of threats){g.save();g.shadowColor='#ff3b5c';g.shadowBlur=16;g.font='34px serif';g.fillText(t.a[0],t.x,t.y+Math.sin(T*6+t.x)*3);g.restore();
+   g.strokeStyle='rgba(255,59,92,.25)';g.setLineDash([4,6]);g.beginPath();g.moveTo(t.x,t.y);g.lineTo(t.d.x,t.d.y);g.stroke();g.setLineDash([]);}
+  if(boss){g.save();g.shadowColor='#ff0040';g.shadowBlur=40;g.font='90px serif';g.fillText('💀',boss.x+rnd(-1,1),boss.y);g.restore();
+   g.font='900 13px Orbitron,sans-serif';g.fillStyle='#ff8a9a';g.fillText('RANSOMWARE KING · '+boss.hp,boss.x,boss.y+58);}}
+ for(const z of zap){g.strokeStyle=`rgba(125,211,255,${z.t*5})`;g.lineWidth=3;g.beginPath();g.arc(z.x,z.y,40-z.t*100,0,7);g.stroke();}
+ A.drawHero(Math.max(40,hx-34),H-40,1.2,T,{aim:phase===2});}
+A.init({bg3d:true,id:'sh',title:'SMART HOME<br>DEFENDER',tag:'Final project: build, secure and defend your own smart home.',track:'t1',acc:'#2f8bff',music:'epic',stages:STAGES,ownBg:true,noEndless:true,unit:'PHASE',
+ shop:[{id:'life',n:'Reinforced Walls',ic:'🧱',d:'(Cosmetic) Show off your builder skills',cost:[200]}],facts:STAGES.flatMap(s=>s.learn),
+ how:'<b>Phase 1:</b> tap each device and choose the safe setting. <b>Phase 2:</b> tap the REAL updates, ignore the fakes. <b>Phase 3:</b> tap attackers to zap them before they reach your devices.',
+ chapterFor:i=>i===2?'t1a':null,start:i=>start(i)});
+A.loop(update,draw);
+})();
+</script></body></html>

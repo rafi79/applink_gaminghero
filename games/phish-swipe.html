@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phish Swipe</title>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:Inter,sans-serif;color:#eef1f8;background:radial-gradient(ellipse at 50% 0%,#14233f,#06070d 70%);display:flex;flex-direction:column;align-items:center;user-select:none;-webkit-user-select:none}
+.bang{font-family:Bangers,Impact,sans-serif;letter-spacing:1.5px}
+.hud{width:100%;max-width:520px;display:flex;justify-content:space-between;align-items:center;padding:12px 16px}
+.hud .lv{font-size:22px;color:#ffd24a}
+.hearts{font-size:22px;letter-spacing:3px}
+.combo{font-size:20px;color:#ff9b3d;min-width:80px;text-align:right}
+.timer{width:100%;max-width:520px;height:8px;background:#141a2c;border-radius:99px;overflow:hidden;margin:0 16px}
+.timer i{display:block;height:100%;background:linear-gradient(90deg,#ff3b4e,#ffd24a);width:100%}
+.stage{position:relative;flex:1;width:100%;max-width:520px;display:flex;align-items:center;justify-content:center;padding:10px 16px}
+.card{position:absolute;width:calc(100% - 32px);max-width:440px;background:#f4f6fb;color:#1b1f2a;border-radius:22px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.5);touch-action:none;cursor:grab;transition:transform .25s ease,opacity .25s ease}
+.card.back{transform:scale(.94) translateY(16px);opacity:.6;pointer-events:none}
+.card .ch{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.card .av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:22px;background:#dfe4f0}
+.card .from{font-weight:800;font-size:15px}
+.card .sub{font-size:12px;color:#6b7590}
+.card .msg{font-size:16px;line-height:1.5;background:#fff;border-radius:14px;padding:12px 14px;border:1px solid #e1e5ef;white-space:pre-wrap;word-break:break-word}
+.card .link{color:#1a5fd6;text-decoration:underline}
+.stamp{position:absolute;top:22px;font-family:Bangers;font-size:42px;letter-spacing:2px;padding:2px 14px;border:5px solid;border-radius:10px;opacity:0;transform:rotate(-14deg)}
+.stamp.scam{right:20px;color:#e5122a;border-color:#e5122a}
+.stamp.safe{left:20px;color:#14a35e;border-color:#14a35e;transform:rotate(14deg)}
+.btns{display:flex;gap:18px;padding:10px 16px 18px;width:100%;max-width:520px}
+.bb{flex:1;font-family:Bangers;font-size:26px;letter-spacing:1.5px;border:none;border-radius:16px;padding:14px;cursor:pointer;color:#fff;transition:transform .08s}
+.bb:active{transform:translateY(4px)}
+.bb.s{background:linear-gradient(180deg,#ff6b78,#d6102a);box-shadow:0 6px 0 #6e0010}
+.bb.k{background:linear-gradient(180deg,#5fe3a2,#14a35e);box-shadow:0 6px 0 #075a32}
+.fb{position:absolute;left:16px;right:16px;bottom:8px;border-radius:14px;padding:10px 14px;font-size:14.5px;line-height:1.45;opacity:0;transform:translateY(10px);transition:all .25s;pointer-events:none;max-width:488px;margin:0 auto}
+.fb.on{opacity:1;transform:none}
+.fb.ok{background:rgba(20,163,94,.18);border:2px solid #14a35e}
+.fb.no{background:rgba(229,18,42,.18);border:2px solid #e5122a}
+.ov{position:fixed;inset:0;background:rgba(5,6,12,.88);display:none;align-items:center;justify-content:center;padding:20px;z-index:10;text-align:center}
+.ov.on{display:flex}
+.panel{max-width:460px}
+.panel h1{font-size:56px;line-height:1;color:#ffd24a;text-shadow:4px 4px 0 #000}
+.panel p{color:#c8d0ea;margin:12px 0 18px;line-height:1.5}
+.go{font-family:Bangers;font-size:26px;letter-spacing:1.5px;border:none;border-radius:14px;padding:12px 30px;background:linear-gradient(180deg,#ffe27a,#ffb300);color:#140d00;box-shadow:0 6px 0 #a86a00;cursor:pointer}
+.tip{font-size:13px;color:#8d95ad;margin-top:12px}
+.boom{position:fixed;inset:0;pointer-events:none;z-index:5}
+.shake{animation:sh .35s}@keyframes sh{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+.pop{position:fixed;font-family:Bangers;font-size:34px;pointer-events:none;z-index:6;animation:pp .9s ease forwards}
+@keyframes pp{from{opacity:1;transform:translateY(0) scale(.6)}30%{transform:translateY(-20px) scale(1.15)}to{opacity:0;transform:translateY(-70px)}}
+</style><script src="legacy3d.js" data-track="t1"></script>
+</head><body>
+<div class="hud"><div class="lv bang" id="lv">LEVEL 1</div><div class="hearts" id="hearts">❤️❤️❤️</div><div class="combo bang" id="combo"></div></div>
+<div class="timer" id="tw" style="visibility:hidden"><i id="tb"></i></div>
+<div class="stage" id="stage"><div class="fb" id="fb"></div></div>
+<div class="btns"><button class="bb s" id="bScam">🚩 SCAM ←</button><button class="bb k" id="bSafe">→ SAFE ✅</button></div>
+<div class="ov on" id="ov"><div class="panel" id="panel"></div></div>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const post=o=>{try{if(parent!==window)parent.postMessage(Object.assign({src:'cq'},o),'*');}catch(e){}};
+/* sounds */
+let AC;function ac(){if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC;}
+function tone(f,d,type='square',v=.06,sl=0){try{const a=ac(),o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=f;if(sl)o.frequency.linearRampToValueAtTime(f+sl,a.currentTime+d);g.gain.value=v;g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+d);o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+d);}catch(e){}}
+const SND={ok:()=>{tone(660,.08);setTimeout(()=>tone(990,.12),70)},no:()=>tone(150,.35,'sawtooth',.07,-80),combo:()=>[784,988,1175].forEach((f,i)=>setTimeout(()=>tone(f,.1),i*60))};
+
+const M=[ // [channel, from, text, isScam, why]
+ ['📧','PayPaI Security <alert@paypa1-secure.com>','Your account has been LIMITED. Verify within 24 hours or it will be closed:\n<span class="link">paypa1-secure.com/verify</span>',1,'"PayPaI" uses a capital I, and the domain is <b>paypa1</b>. Urgency + a fake link = phishing.'],
+ ['💬','Mom','Reached home safely. Dinner is in the fridge 🍛',0,'A normal message from a known contact, asking for nothing.'],
+ ['📱','+880 17XX-XXX921','Congratulations! You WON 50,000 Tk in our lucky draw 🎉 Send your OTP to claim now!',1,'You never entered a draw, and <b>no real company ever asks for your OTP</b>.'],
+ ['📧','Google <no-reply@accounts.google.com>','New sign-in to your account from Chrome on Windows. If this was you, no action is needed.',0,'Real Google domain, no link to click, no request for your password. A normal alert.'],
+ ['💬','Rafi (new number)','Bro my phone broke, this is my new number. Urgent! Send 3000 Tk on bKash, I will return it tonight 🙏',1,'"New number" + urgent money request is a classic scam. <b>Call his old number</b> to check.'],
+ ['📧','University Library','Reminder: "Intro to Networks" is due back on Friday. Renew in the library app.',0,'An expected reminder that points you to the official app, not a strange link.'],
+ ['📧','IT Helpdesk <helpdesk@univ-support.net>','Your mailbox is 99% full! Log in here to upgrade storage or lose your emails:\n<span class="link">univ-support.net/login</span>',1,'An outside domain pretending to be your university IT, plus fear and a login link.'],
+ ['📱','Daraz','Your order #48213 has been shipped and will arrive in 2–3 days.',0,'A normal delivery update. No payment or password requested.'],
+ ['💬','Unknown','Hi dear 😊 I found your profile, you look smart. I can help you earn 5000 Tk/day from home. Just click 👉 <span class="link">bit.ly/earn-fast</span>',1,'Stranger + "easy money" + a shortened link hiding the real address.'],
+ ['📧','Netflix <info@mailer.netflix.com>','Your payment was successful. Thanks for watching with us!',0,'A normal receipt from Netflix\'s real mail domain, with nothing to click.'],
+ ['📱','bKash','Your bKash account will be BLOCKED today. Call 01XXX-XXXX to verify your PIN.',1,'bKash never asks for your PIN. Threats + "verify your PIN" = scam.'],
+ ['💬','Class Group','Tomorrow\'s lab moved to Room 402 at 10 AM.',0,'Ordinary class info from a group you\'re in.'],
+ ['📧','Instagram <security@instagram-help.co>','Someone reported your account for copyright. Appeal within 12 hours or it will be deleted: <span class="link">instagram-help.co/appeal</span>',1,'Not Instagram\'s real domain. Copyright-threat messages are a common account-stealing trick.'],
+ ['📧','Microsoft <account-security-noreply@accountprotection.microsoft.com>','Your security info was updated. If you didn\'t do this, review it in your Microsoft account settings.',0,'Real Microsoft domain, and it tells you to go to your account yourself instead of clicking a link.'],
+ ['💬','"Boss" (WhatsApp, new)','I\'m in a meeting, can\'t talk. Buy 5 Google Play gift cards for a client and send me the codes. Urgent.',1,'Gift cards + secrecy + urgency is the classic "boss fraud" scam.'],
+ ['📱','Grameenphone','You have used 80% of your internet pack. Dial *121# for offers.',0,'A normal operator alert using an official short code.'],
+ ['📧','DHL Express','Your parcel is on hold. Pay 2.99$ customs fee: <span class="link">dhl-parcel-fee.top/pay</span>',1,'Tiny payment request + a weird ".top" domain. They want your card details.'],
+ ['💬','Nadia','Here are the notes from today 📎 (Lecture_5.pdf)',0,'Expected file from a classmate you know. (Still check that the file really ends in .pdf!)'],
+ ['📧','Apple <noreply@apple-id-verify.info>','Your Apple ID was used to buy "Clash Coins 9999". Not you? Cancel here: <span class="link">apple-id-verify.info</span>',1,'Fake purchase to scare you into clicking. Apple\'s domain is apple.com.'],
+ ['📱','Your Bank','Tk 2,500 debited from A/C **4821 at Shwapno. If not you, call the number on the back of your card.',0,'Tells you to use your card\'s official number, not a link. A real-style alert.'],
+ ['💬','Crypto King 👑','Invest 1000 Tk today, get 10,000 Tk in 7 days GUARANTEED 🚀 Only 3 spots left!',1,'Guaranteed huge returns + fake scarcity = investment scam.'],
+ ['📧','Coursera','Congratulations on completing "Python Basics"! Your certificate is in your account.',0,'A normal update that sends you to your own account.']
+];
+const LV=[{n:'LEVEL 1',sub:'Warm-up',count:6,time:0},{n:'LEVEL 2',sub:'Beat the clock',count:7,time:9},{n:'BOSS: FRAUD RUSH',sub:'9 messages, 6 seconds each!',count:9,time:6,boss:1}];
+let lvl=0,hearts=3,combo=0,deck=[],idx=0,timer=null,tleft=0,busy=false,score=0,started=false;
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;};
+
+function panel(h){$('panel').innerHTML=h;$('ov').classList.add('on');}
+function intro(){panel(`<div class="bang" style="font-size:20px;color:#8cc4ff">CHAPTER 2 · CYBER SAFETY</div><h1 class="bang">PHISH SWIPE</h1>
+  <p>Scammers send fake messages to steal your accounts and money. Read each one fast:<br><b>Swipe LEFT 🚩 for SCAM</b>, <b>RIGHT ✅ for SAFE</b>.</p>
+  <button class="go" id="go">START ⚡</button><div class="tip">Keyboard: ← scam · → safe</div>`);$('go').onclick=()=>{ac();startLevel(0);};}
+function startLevel(i){
+  lvl=i;hearts=3;combo=0;idx=0;$('ov').classList.remove('on');
+  const L=LV[i];const scams=shuffle(M.filter(m=>m[3])),safes=shuffle(M.filter(m=>!m[3]));const half=Math.ceil(L.count/2);
+  deck=shuffle([...scams.slice(0,half),...safes.slice(0,L.count-half)]);
+  $('lv').textContent=L.n;$('tw').style.visibility=L.time?'visible':'hidden';hud();renderCards();started=true;
+}
+function hud(){$('hearts').textContent='❤️'.repeat(hearts)+'🖤'.repeat(3-hearts);$('combo').textContent=combo>=2?'🔥 x'+combo:'';}
+function cardHTML(m){return `<div class="ch"><div class="av">${m[0]}</div><div><div class="from"></div><div class="sub">${m[0]==='📧'?'Email':m[0]==='💬'?'Chat message':'SMS'} · just now</div></div></div><div class="msg">${m[2]}</div><div class="stamp scam">SCAM</div><div class="stamp safe">SAFE</div>`;}
+function renderCards(){
+  [...document.querySelectorAll('.card')].forEach(c=>c.remove());
+  const st=$('stage');
+  if(idx+1<deck.length){const b=document.createElement('div');b.className='card back';b.innerHTML=cardHTML(deck[idx+1]);b.querySelector('.from').textContent=deck[idx+1][1];st.appendChild(b);}
+  const c=document.createElement('div');c.className='card';c.id='top';c.innerHTML=cardHTML(deck[idx]);c.querySelector('.from').textContent=deck[idx][1];st.appendChild(c);drag(c);
+  busy=false;startTimer();
+}
+function startTimer(){clearInterval(timer);const L=LV[lvl];if(!L.time)return;tleft=L.time;$('tb').style.width='100%';
+  timer=setInterval(()=>{tleft-=.1;$('tb').style.width=Math.max(0,tleft/L.time*100)+'%';if(tleft<=0){clearInterval(timer);answer(null);}},100);}
+function drag(c){let sx=0,dx=0,down=false;
+  c.onpointerdown=e=>{if(busy)return;down=true;sx=e.clientX;c.setPointerCapture(e.pointerId);c.style.transition='none';};
+  c.onpointermove=e=>{if(!down)return;dx=e.clientX-sx;c.style.transform=`translateX(${dx}px) rotate(${dx/18}deg)`;c.querySelector('.scam').style.opacity=Math.max(0,-dx/100);c.querySelector('.safe').style.opacity=Math.max(0,dx/100);};
+  c.onpointerup=()=>{if(!down)return;down=false;c.style.transition='';if(Math.abs(dx)>90)answer(dx<0);else{c.style.transform='';c.querySelectorAll('.stamp').forEach(s=>s.style.opacity=0);}dx=0;};}
+function popAt(t,col){const p=document.createElement('div');p.className='pop';p.textContent=t;p.style.color=col;p.style.left='50%';p.style.top='40%';p.style.transform='translateX(-50%)';document.body.appendChild(p);setTimeout(()=>p.remove(),900);}
+function answer(saidScam){
+  if(busy||!started)return;busy=true;clearInterval(timer);
+  const m=deck[idx],c=$('top'),ok=saidScam!==null&&(saidScam===!!m[3]);
+  const dir=saidScam===null?(m[3]?-1:1):(saidScam?-1:1);
+  c.querySelector(dir<0?'.scam':'.safe').style.opacity=1;c.style.transform=`translateX(${dir*600}px) rotate(${dir*30}deg)`;c.style.opacity=0;
+  const fb=$('fb');
+  if(ok){combo++;score+=100+combo*20;SND.ok();if(combo>=3&&combo%3===0){SND.combo();popAt('🔥 COMBO x'+combo,'#ff9b3d');}else popAt('+'+(100+combo*20),'#5fe3a2');
+    fb.className='fb ok on';fb.innerHTML=`✅ <b>${m[3]?'Scam caught!':'Correct, it\'s safe.'}</b> ${m[4]}`;}
+  else{combo=0;hearts--;SND.no();document.body.classList.remove('shake');void document.body.offsetWidth;document.body.classList.add('shake');
+    fb.className='fb no on';fb.innerHTML=`${saidScam===null?'⏰ <b>Too slow!</b>':'❌ <b>Wrong!</b>'} This was <b>${m[3]?'a SCAM':'SAFE'}</b>. ${m[4]}`;}
+  hud();
+  setTimeout(()=>{fb.classList.remove('on');
+    if(hearts<=0){started=false;post({type:'death'});panel(`<h1 class="bang" style="color:#ff3b4e">HACKED!</h1><p>The scammers got through. Every red flag you learned makes you stronger.</p><button class="go" id="go">↻ TRY AGAIN</button>`);$('go').onclick=()=>startLevel(lvl);return;}
+    idx++; if(idx>=deck.length)return levelDone(); renderCards();},ok?1500:2600);
+}
+function levelDone(){
+  started=false;const L=LV[lvl],last=lvl===LV.length-1;
+  post({type:last?'complete':'win',stage:L.n+' CLEARED',title:last?'Fraud Rush defeated':'Phish Spotter',xp:last?0:120});
+  if(last){panel(`<h1 class="bang">YOU WIN!</h1><p><b>Remember the 5 red flags:</b><br>⏰ urgency · 🎁 prizes & easy money · 🔑 asking for OTP/PIN/password · 🔗 strange links & domains · 🤫 "don't tell anyone"</p><button class="go" id="go">↻ PLAY AGAIN</button>`);$('go').onclick=()=>startLevel(0);}
+  else{panel(`<div class="bang" style="font-size:20px;color:#5fe3a2">${L.n} CLEARED ✅</div><h1 class="bang">${LV[lvl+1].n}</h1><p>${LV[lvl+1].sub}</p><button class="go" id="go">GO ▶</button>`);$('go').onclick=()=>startLevel(lvl+1);}
+}
+$('bScam').onclick=()=>answer(true);$('bSafe').onclick=()=>answer(false);
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')answer(true);if(e.key==='ArrowRight')answer(false);});
+addEventListener('message',e=>{if(e.data&&e.data.src==='cq-shell'&&e.data.cmd==='retry'&&!started){startLevel(lvl);}});
+intro();
+})();
+</script><script src="bgmap.js"></script><script src="ghbg.js" data-id="t1c3"></script>
+</body></html>

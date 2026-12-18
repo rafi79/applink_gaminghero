@@ -1,0 +1,166 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Data Crush · GamingHero</title>
+<link rel="stylesheet" href="arcade.css">
+<style>
+.goals{position:fixed;left:50%;top:58px;transform:translateX(-50%);z-index:5;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:96vw}
+.goals div{font-family:Orbitron;font-weight:900;font-size:15px;padding:6px 12px;background:rgba(6,10,26,.8);border:1px solid var(--line);clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.goals div.done{border-color:var(--ok);color:var(--ok)}
+.likes{position:fixed;left:50%;top:100px;transform:translateX(-50%);z-index:5;font-size:16px;padding:4px 12px;background:rgba(255,63,164,.25);border:1px solid #ff3fa4;display:none}
+</style></head><body>
+<div class="goals" id="goals"></div><div class="likes" id="likes"></div>
+<script src="bgmap.js"></script><script src="../briefs.js"></script><script src="arcade.js"></script>
+<script>
+(function(){
+const A=AR,{rnd,ri,pick,clamp}=A;
+const KINDS=[{e:'🐱',c:'#ff8a2b'},{e:'🐶',c:'#2f8bff'},{e:'🐦',c:'#14d39a'},{e:'🍎',c:'#ff3b5c'},{e:'🚗',c:'#a04dff'},{e:'⭐',c:'#ffd24a'}];
+const STAGES=[
+ {name:'Robot Pet Trainer',ic:'🤖',head:'TEACH THE ROBOT',good:true,intro:'Machine learning means learning from examples. Match cats and dogs to show the robot lots of labelled examples!',goal:'Collect 15 🐱 and 15 🐶 in 22 moves',tip:'Make matches near the bottom. Falling tiles create free combos!',
+  moves:22,goals:{k0:15,k1:15},learn:['AI learns patterns from many labelled examples.','More good examples = a smarter model.']},
+ {name:'Label Factory',ic:'🌫️',intro:'Blurry, broken data is mixed in. You cannot match it. Clear it by making matches right next to it. That is data cleaning!',goal:'Clean 10 🌫️ blurry data and collect 15 🍎',tip:'Look for matches touching the 🌫️ tiles. Each match next to one cleans it.',
+  moves:24,blur:10,goals:{blur:10,k3:15},learn:['Bad data (blurry, wrong, duplicate) makes AI worse.','Cleaning data is a big part of real ML work.']},
+ {name:'Sort Squad',ic:'⚡',head:'NEW POWER: FEATURE LINES',good:true,intro:'Match 4 in a row to create a Feature Line. It clears a whole row or column, like an AI spotting one feature everywhere!',goal:'Create 3 Feature Lines and score 4,000',tip:'Look for spots where one swap lines up 4 of the same tile.',
+  moves:22,goals:{line:3,score:4000},learn:['AI classifies things by spotting features: shape, colour, size.','One strong feature can sort lots of data at once.']},
+ {name:'Exam Day',ic:'📝',intro:'Training is over. Now the exam! The board fills with test data the robot has never seen. Collect birds and clean the blurry test cases.',goal:'Collect 22 🐦 and clean 8 🌫️',tip:'Clean blurry tiles early. They block your best combos.',
+  moves:25,blur:8,goals:{k2:22,blur:8},learn:['We test AI on new data it never saw in training.','A high training score means nothing if the test score is low.']},
+ {name:'Memory Trap',ic:'⛓️',intro:'Overfitting! Some tiles are chained ⛓️ because the AI memorised them. Include a chained tile in a match to free it.',goal:'Free 12 ⛓️ memorised tiles',tip:'Chained tiles cannot be swapped, but they can still be part of a match. Bring matching tiles next to them.',
+  moves:26,lock:12,goals:{lock:12},learn:['Overfitting = memorising examples instead of learning patterns.','Fresh, varied data breaks the memory trap.']},
+ {name:'Feed Builder',ic:'💗',head:'RECOMMENDATION ENGINE',good:true,intro:'Be the recommendation engine! The user\'s favourite changes every few moves. Collect what they like RIGHT NOW.',goal:'Collect 30 liked tiles',tip:'Watch the pink "User likes" bar. It changes every 5 moves.',
+  moves:28,likes:true,goals:{liked:30},learn:['Feeds learn what you like from what you watch and tap.','Your taste changes, so the feed keeps updating.']},
+ {name:'Fair Judge',ic:'⚖️',intro:'Biased data! Cats flood this board. A fair dataset needs every group. Collect the rare ones to balance it out.',goal:'Collect 12 🐦, 12 🍎 and 12 🚗',tip:'Ignore the flood of cats. Hunt the rare tiles and use specials to grab many at once.',
+  moves:28,bias:0,goals:{k2:12,k3:12,k4:12},learn:['If data has too much of one group, AI becomes unfair to others.','Balanced, diverse data makes fairer AI.']},
+ {name:'Brain Builder',ic:'🧠',head:'FINAL: DEEP LEARNING',good:true,intro:'Match 5 in a row for a Neural Blast. It wipes out every tile of one type, like a deep network firing! Swap a Blast with any tile to use it.',goal:'Create 2 Neural Blasts and score 12,000',tip:'Neural Blasts come from 5 in a straight line. L and T shapes make Cluster Bombs.',
+  moves:30,goals:{blast:2,score:12000},learn:['Neural networks pass signals through many layers of tiny units.','"Deep learning" means lots of layers working together.']}];
+const SHOP=[{id:'moves',n:'Extra Training Time',ic:'➕',d:'+2 moves per level in stages',cost:[100,220,400]},{id:'start',n:'Pre-trained Model',ic:'⚡',d:'Start with Feature Lines on the board',cost:[150,300,600]},
+ {id:'mult',n:'Score Booster',ic:'✖️',d:'+10% score per level',cost:[120,250,450,700]},{id:'time',n:'Overclock',ic:'⏱️',d:'+8 seconds in Endless',cost:[100,200,350]}];
+const FACTS=['Spam filters learn from millions of messages people mark as spam.','Face unlock, voice typing and video feeds all use machine learning.','Bad labels teach AI the wrong lessons.','Biased data leads to unfair AI.','Neural networks are inspired by how brains connect neurons.'];
+/* sprites */
+const SP={};function mk(key,draw){const c=document.createElement('canvas');c.width=c.height=128;draw(c.getContext('2d'));SP[key]=c;}
+function tileBase(x,col){const gr=x.createLinearGradient(0,8,0,120);gr.addColorStop(0,A.shade(col,50));gr.addColorStop(1,A.shade(col,-50));x.fillStyle=gr;x.beginPath();x.roundRect(8,8,112,112,24);x.fill();
+ x.fillStyle='rgba(255,255,255,.22)';x.beginPath();x.roundRect(16,12,96,18,9);x.fill();x.strokeStyle='rgba(255,255,255,.5)';x.lineWidth=3;x.beginPath();x.roundRect(8,8,112,112,24);x.stroke();}
+KINDS.forEach((k,i)=>mk('k'+i,x=>{tileBase(x,k.c);const gr=x.createRadialGradient(64,60,6,64,66,46);gr.addColorStop(0,'#ffffff');gr.addColorStop(1,'rgba(255,255,255,.75)');x.fillStyle=gr;x.beginPath();x.arc(64,66,42,0,7);x.fill();
+ x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=6;x.shadowOffsetY=3;x.font='62px serif';x.textAlign='center';x.textBaseline='middle';x.fillText(k.e,64,70);x.shadowColor='transparent';}));
+mk('blur',x=>{x.fillStyle='#55607a';x.beginPath();x.roundRect(8,8,112,112,24);x.fill();x.filter='blur(3px)';x.font='60px serif';x.textAlign='center';x.textBaseline='middle';x.fillText('🌫️',64,68);x.filter='none';x.strokeStyle='rgba(255,255,255,.3)';x.lineWidth=3;x.setLineDash([8,8]);x.beginPath();x.roundRect(8,8,112,112,24);x.stroke();});
+function sprites3D(){if(!(window.GH3D&&GH3D.ok))return;try{KINDS.forEach((k,i)=>mk('k'+i,x=>{x.drawImage(GH3D.slab(A.shade(k.c,-25),1,128,{glow:.15}),0,0,128,128);x.save();x.shadowColor='rgba(0,0,0,.45)';x.shadowBlur=8;x.shadowOffsetY=4;x.drawImage(GH3D.token(k.e,'#ffffff',128),20,18,88,88);x.restore();}));
+ mk('blur',x=>{x.drawImage(GH3D.slab('#55607a',1,128,{rough:.8,glow:.05}),0,0,128,128);x.filter='blur(4px)';x.font='60px serif';x.textAlign='center';x.textBaseline='middle';x.fillText('🌫️',64,68);x.filter='none';});}catch(e){console.warn(e)}}
+if(window.GH3D&&GH3D.ok)sprites3D();addEventListener('gh3d-ready',sprites3D);
+/* state */
+const N=8;let grid,cs,bx,by,state,sel,drag,moves,score,goal,prog,combo,stI,endless,timeLeft,likeK,movesUsed,idleT,hint,over,biasK,lastSwap,busyT;
+function cell(){return Math.floor(Math.min(A.W*.94,(A.H-190)*.98)/N);}
+function layout(){cs=cell();bx=Math.floor((A.W-cs*N)/2);by=Math.floor(130+((A.H-150)-cs*N)/2);}
+A.onResize=()=>{if(grid)layout();};
+let tid=0;
+function newTile(k,r,c){return {k,sp:null,lock:false,rx:c,ry:r,s:1,id:++tid,pop:0};}
+function randK(){if(biasK!=null&&Math.random()<.45)return biasK;return ri(0,5);}
+function fill(){grid=[];for(let r=0;r<N;r++){grid.push([]);for(let c=0;c<N;c++){let k;do{k=randK();}while((c>=2&&grid[r][c-1].k===k&&grid[r][c-2].k===k)||(r>=2&&grid[r-1][c].k===k&&grid[r-2][c].k===k));grid[r].push(newTile(k,r-N-2,c));}}}
+function start(si,mode){stI=si;endless=mode==='endless';const st=endless?null:STAGES[si];layout();biasK=st&&st.bias!=null?st.bias:null;fill();
+ bestCombo=0;moves=endless?Infinity:st.moves+2*A.up('moves');score=0;combo=0;movesUsed=0;idleT=0;hint=null;over=false;sel=null;drag=null;state='fall';busyT=0;
+ timeLeft=endless?75+8*A.up('time'):0;goal=endless?{}:Object.assign({},st.goals);prog={};for(const k in goal)prog[k]=0;
+ if(st&&st.blur)placeSpecial('blur',st.blur);if(st&&st.lock)placeSpecial('lock',st.lock);
+ for(let i=0;i<A.up('start');i++){const t=grid[ri(2,N-1)][ri(0,N-1)];if(t.k!=='blur')t.sp=Math.random()<.5?'h':'v';}
+ likeK=ri(0,5);A.$('likes').style.display=st&&st.likes?'block':'none';
+ A.hud(`<div class="pill" id="hM"></div><div class="pill">SCORE <b id="hS">0</b></div>`);A.banner(endless?'TIME ATTACK':'STAGE '+(si+1),endless?'SCORE AS MUCH AS YOU CAN':st.name.toUpperCase());ui();}
+function placeSpecial(t,n){const cells=[];for(let r=2;r<N;r++)for(let c=0;c<N;c++)cells.push([r,c]);cells.sort(()=>Math.random()-.5);
+ for(const [r,c] of cells.slice(0,n)){if(t==='blur'){grid[r][c].k='blur';grid[r][c].sp=null;}else grid[r][c].lock=true;}}
+function ui(){A.$('hM').innerHTML=endless?`⏱ <b>${Math.ceil(timeLeft)}</b>`:`MOVES <b>${moves}</b>`;A.$('hS').textContent=score;
+ const lab={k0:'🐱',k1:'🐶',k2:'🐦',k3:'🍎',k4:'🚗',k5:'⭐',blur:'🌫️',lock:'⛓️',line:'⚡ Lines',blast:'🧠 Blasts',score:'⭐ Score',liked:'💗 Liked'};
+ A.$('goals').innerHTML=endless?'':Object.keys(goal).map(k=>{const d=prog[k]>=goal[k];return `<div class="${d?'done':''}">${lab[k]} ${k==='score'?Math.min(score,goal[k])+'/'+goal[k]:Math.min(prog[k],goal[k])+'/'+goal[k]}${d?' ✔':''}</div>`;}).join('');
+ if(!endless&&STAGES[stI].likes)A.$('likes').innerHTML=`User likes: <b style="font-size:22px">${KINDS[likeK].e}</b> · changes in ${5-movesUsed%5} moves`;}
+function add(k,n){if(!endless&&k in goal)prog[k]+=n||1;}
+/* matching */
+const mk2=t=>t&&t.k!=='blur'?t.k:null;
+function findRuns(){const runs=[];for(let r=0;r<N;r++){let c=0;while(c<N){const k=mk2(grid[r][c]);let e=c+1;if(k!=null)while(e<N&&mk2(grid[r][e])===k)e++;if(k!=null&&e-c>=3)runs.push({dir:'h',r,c,len:e-c,k});c=e;}}
+ for(let c=0;c<N;c++){let r=0;while(r<N){const k=mk2(grid[r][c]);let e=r+1;if(k!=null)while(e<N&&mk2(grid[e][c])===k)e++;if(k!=null&&e-r>=3)runs.push({dir:'v',r,c,len:e-r,k});r=e;}}return runs;}
+function cellsOf(run){const o=[];for(let i=0;i<run.len;i++)o.push(run.dir==='h'?[run.r,run.c+i]:[run.r+i,run.c]);return o;}
+function resolve(){const runs=findRuns();if(!runs.length)return false;combo++;
+ const kill=new Map(),born=[];const key=(r,c)=>r*N+c;
+ const count={};for(const run of runs)for(const [r,c] of cellsOf(run)){count[key(r,c)]=(count[key(r,c)]||0)+1;kill.set(key(r,c),[r,c]);}
+ // specials
+ for(const run of runs){const cl=cellsOf(run);let at=cl.find(([r,c])=>lastSwap&&lastSwap.some(([a,b])=>a===r&&b===c))||cl[Math.floor(cl.length/2)];
+  const inter=cl.find(([r,c])=>count[key(r,c)]>1);
+  if(run.len>=5)born.push({r:at[0],c:at[1],k:run.k,sp:'blast'});
+  else if(inter&&!born.some(b=>b.r===inter[0]&&b.c===inter[1]))born.push({r:inter[0],c:inter[1],k:run.k,sp:'bomb'});
+  else if(run.len===4)born.push({r:at[0],c:at[1],k:run.k,sp:run.dir==='h'?'v':'h'});}
+ lastSwap=null;
+ clearCells([...kill.values()],born);return true;}
+function clearCells(list,born){const q=list.slice(),done=new Set();let n=0;const st=endless?null:STAGES[stI];
+ while(q.length){const [r,c]=q.shift(),k=r*N+c;if(done.has(k))continue;done.add(k);const t=grid[r][c];if(!t)continue;
+  if(born&&born.some(b=>b.r===r&&b.c===c)&&!t.sp){continue;}
+  if(t.lock){t.lock=false;add('lock');fxAt(r,c,'#c9b6ff',8);A.sfx('pick');continue;}
+  if(t.sp){const s=t.sp;t.sp=null;A.shake(s==='blast'?14:7);A.sfx('boom');
+   if(s==='h')for(let i=0;i<N;i++)q.push([r,i]);else if(s==='v')for(let i=0;i<N;i++)q.push([i,c]);
+   else if(s==='bomb'){for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(grid[r+i]&&grid[r+i][c+j])q.push([r+i,c+j]);}
+   else if(s==='blast'){const kk=t.blastK!=null?t.blastK:t.k;for(let i=0;i<N;i++)for(let j=0;j<N;j++)if(grid[i][j]&&grid[i][j].k===kk)q.push([i,j]);beam(r,c,kk);}}
+  if(t.k==='blur'){add('blur');}else{add('k'+t.k);if(st&&st.likes&&t.k===likeK)add('liked');}
+  // clean adjacent blur
+  for(const [dr,dc] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=grid[r+dr]&&grid[r+dr][c+dc];if(a&&a.k==='blur'&&!done.has((r+dr)*N+c+dc))q.push([r+dr,c+dc]);}
+  fxAt(r,c,t.k==='blur'?'#9aa6c8':KINDS[t.k].c,6);grid[r][c]=null;n++;}
+ if(born)for(const b of born){const t=grid[b.r][b.c];if(t&&!t.sp&&t.k===b.k){t.sp=b.sp;}else if(!t){const nt=newTile(b.k,b.r,b.c);nt.sp=b.sp;grid[b.r][b.c]=nt;}
+  if(b.sp==='blast'){add('blast');A.banner('NEURAL BLAST!');A.track('dc_blast');}else if(b.sp==='bomb'){A.ftext(bx+(b.c+.5)*cs,by+(b.r+.5)*cs,'CLUSTER BOMB!','#ff8a2b',18);}else{add('line');A.ftext(bx+(b.c+.5)*cs,by+(b.r+.5)*cs,'FEATURE LINE!','#2ec8ff',18);}A.sfx('power');}
+ const pts=Math.round(n*60*combo*(1+.1*A.up('mult')));score+=pts;A.track('dc_match');A.sfx('match',combo+n/3);
+ if(n)A.ftext(bx+cs*N/2,by+cs*N/2-combo*10,(combo>1?'COMBO x'+combo+' ':'')+'+'+pts,combo>2?'#ffd24a':'#fff',combo>2?26:20);
+ if(combo===3)A.banner('GREAT!');if(combo===5)A.banner('AMAZING!');if(combo===7)A.banner('UNSTOPPABLE!');
+ if(endless&&born&&born.length)timeLeft+=3*born.length;ui();}
+let beams=[];function beam(r,c,k){for(let i=0;i<N;i++)for(let j=0;j<N;j++)if(grid[i][j]&&grid[i][j].k===k)beams.push({x1:bx+(c+.5)*cs,y1:by+(r+.5)*cs,x2:bx+(j+.5)*cs,y2:by+(i+.5)*cs,t:.35});}
+function fxAt(r,c,col,n){A.burst(bx+(c+.5)*cs,by+(r+.5)*cs,col,n,cs*3,cs*.12);}
+function gravity(){for(let c=0;c<N;c++){let w=N-1;for(let r=N-1;r>=0;r--){if(grid[r][c]){if(r!==w){grid[w][c]=grid[r][c];grid[r][c]=null;}w--;}}
+ let off=0;for(let r=w;r>=0;r--){off++;grid[r][c]=newTile(randK(),-off,c);}}}
+function settled(){for(let r=0;r<N;r++)for(let c=0;c<N;c++){const t=grid[r][c];if(t&&(Math.abs(t.ry-r)>.02||Math.abs(t.rx-c)>.02))return false;}return true;}
+function swap(a,b){const t=grid[a[0]][a[1]];grid[a[0]][a[1]]=grid[b[0]][b[1]];grid[b[0]][b[1]]=t;}
+function hasMatchAfter(a,b){const ta=grid[a[0]][a[1]],tb=grid[b[0]][b[1]];if(!ta||!tb||ta.k==='blur'||tb.k==='blur'||ta.lock||tb.lock)return false;if(ta.sp==='blast'||tb.sp==='blast')return true;swap(a,b);const ok=findRuns().length>0;swap(a,b);return ok;}
+function anyMove(){for(let r=0;r<N;r++)for(let c=0;c<N;c++){if(c<N-1&&hasMatchAfter([r,c],[r,c+1]))return [[r,c],[r,c+1]];if(r<N-1&&hasMatchAfter([r,c],[r+1,c]))return [[r,c],[r+1,c]];}return null;}
+function tryMove(a,b){if(state!=='idle'||over)return;if(b[0]<0||b[0]>=N||b[1]<0||b[1]>=N)return;const ta=grid[a[0]][a[1]],tb=grid[b[0]][b[1]];
+ if(!ta||!tb)return;if(ta.k==='blur'||tb.k==='blur'||ta.lock||tb.lock){A.sfx('bad');A.toastTip(ta.lock||tb.lock?'⛓️ Chained tiles cannot move. Match tiles <b>around</b> them to free them.':'🌫️ Blurry data cannot be matched. Make a match <b>next to</b> it to clean it.');return;}
+ hint=null;idleT=0;combo=0;
+ if(ta.sp==='blast'||tb.sp==='blast'){swap(a,b);useMove();const bl=ta.sp==='blast'?ta:tb,other=bl===ta?tb:ta;bl.blastK=other.k==='blur'?0:other.k;const pos=bl===ta?b:a;combo=1;clearCells([pos,other.sp?(bl===ta?a:b):pos]);state='fall';busyT=.25;return;}
+ swap(a,b);if(findRuns().length){lastSwap=[a,b];useMove();A.sfx('whoosh');state='swap';busyT=.16;}else{A.sfx('bad');state='unswap';swap(a,b);setTimeout(()=>{},0);const t1=grid[a[0]][a[1]],t2=grid[b[0]][b[1]];t1.rx=b[1];t1.ry=b[0];t2.rx=a[1];t2.ry=a[0];state='fall';}}
+function useMove(){if(!endless){moves--;movesUsed++;if(STAGES[stI].likes&&movesUsed%5===0){likeK=(likeK+ri(1,5))%6;A.banner('TASTE CHANGED!','USER NOW LIKES '+KINDS[likeK].e);}}ui();}
+function goalsMet(){for(const k in goal){if(k==='score'){if(score<goal[k])return false;}else if(prog[k]<goal[k])return false;}return true;}
+function update(dt){if(!grid)return;idleT+=dt;
+ for(let r=0;r<N;r++)for(let c=0;c<N;c++){const t=grid[r][c];if(!t)continue;const sp=dt*(t.ry<r?11:16);t.rx+=clamp(c-t.rx,-sp,sp);if(t.ry<r){t.vy=(t.vy||0)+dt*30;t.ry=Math.min(r,t.ry+Math.max(sp*.6,t.vy*dt*6));}else{t.ry+=clamp(r-t.ry,-sp,sp);t.vy=0;}}
+ beams=beams.filter(b=>(b.t-=dt)>0);
+ if(endless&&!over){timeLeft-=dt;if(Math.floor(timeLeft)!==Math.floor(timeLeft+dt))ui();if(timeLeft<=0&&state==='idle'){finish(true);return;}}
+ if(busyT>0){busyT-=dt;return;}
+ if(state==='swap'||state==='fall'){if(!settled())return;if(resolve()){state='clear';busyT=.18;}else{state='idle';combo=0;
+   if(!over&&!endless&&goalsMet()){finish(true);return;}
+   if(!over&&!endless&&moves<=0){finish(false);return;}
+   if(!anyMove()){A.banner('SHUFFLE');for(let r=0;r<N;r++)for(let c=0;c<N;c++){const t=grid[r][c];if(t&&t.k!=='blur'&&!t.sp)t.k=ri(0,5);}state='fall';busyT=.3;}}}
+ else if(state==='clear'){gravity();state='fall';}
+ if(state==='idle'&&idleT>6&&!hint)hint=anyMove();}
+function finish(win){if(over)return;over=true;state='over';const st=endless?null:STAGES[stI];
+ let bonus=0;if(win&&!endless&&moves>0){bonus=moves*250;score+=bonus;A.banner('+'+moves+' MOVES BONUS');}
+ const sc=score,coins=Math.round(sc/90+(win?40+stI*8:0));
+ const stars=!win?0:moves>=6?3:moves>=2?2:1;
+ setTimeout(()=>A.end({win,score:sc,coins,stars,title:'OUT OF MOVES',why:'The model is not trained yet. Plan your swaps and go for combos!',stats:[['Score',sc],['Moves left',endless?'-':Math.max(0,moves)],['Best combo',bestCombo]]}),win?900:400);}
+let bestCombo=0;setInterval(()=>{bestCombo=Math.max(bestCombo,combo||0);},100);
+/* input */
+function cellAt(x,y){const c=Math.floor((x-bx)/cs),r=Math.floor((y-by)/cs);if(r<0||r>=N||c<0||c>=N)return null;return [r,c];}
+A.onDown=(x,y)=>{const p=cellAt(x,y);drag=p?{p,x,y}:null;};
+A.onMove=(x,y)=>{if(!drag)return;const dx=x-drag.x,dy=y-drag.y;if(Math.hypot(dx,dy)>cs*.4){const p=drag.p;const t=Math.abs(dx)>Math.abs(dy)?[p[0],p[1]+(dx>0?1:-1)]:[p[0]+(dy>0?1:-1),p[1]];drag=null;sel=null;tryMove(p,t);}};
+A.onUp=(x,y)=>{if(!drag)return;const p=drag.p;drag=null;if(sel&&Math.abs(sel[0]-p[0])+Math.abs(sel[1]-p[1])===1){const s=sel;sel=null;tryMove(s,p);}else{sel=(sel&&sel[0]===p[0]&&sel[1]===p[1])?null:p;A.sfx('click');}};
+/* draw */
+let tt=0;
+function draw(g){if(!grid)return;tt+=1/60;const W=A.W;
+ // board
+ g.fillStyle='rgba(6,10,28,.82)';g.strokeStyle='rgba(120,170,255,.35)';g.lineWidth=2;g.beginPath();g.roundRect(bx-10,by-10,cs*N+20,cs*N+20,18);g.fill();g.stroke();
+ for(let r=0;r<N;r++)for(let c=0;c<N;c++){if((r+c)%2===0){g.fillStyle='rgba(255,255,255,.035)';g.fillRect(bx+c*cs,by+r*cs,cs,cs);}}
+ g.save();g.beginPath();g.rect(bx-10,by-10,cs*N+20,cs*N+20);g.clip();
+ for(let r=0;r<N;r++)for(let c=0;c<N;c++){const t=grid[r][c];if(!t)continue;let x=bx+t.rx*cs,y=by+t.ry*cs,s=1;
+  if(hint&&((hint[0][0]===r&&hint[0][1]===c)||(hint[1][0]===r&&hint[1][1]===c))){s=1+Math.sin(tt*10)*.06;}
+  if(sel&&sel[0]===r&&sel[1]===c){s=1.1;g.fillStyle='rgba(255,210,74,.35)';g.beginPath();g.roundRect(x+2,y+2,cs-4,cs-4,10);g.fill();}
+  const sz=cs*.96*s,o=(cs-sz)/2;
+  g.drawImage(SP[t.k==='blur'?'blur':'k'+t.k],x+o,y+o,sz,sz);
+  if(t.sp==='h'||t.sp==='v'){g.strokeStyle='#fff';g.lineWidth=Math.max(2,cs*.06);g.globalAlpha=.85;g.beginPath();for(let i=-1;i<=1;i++){if(t.sp==='h'){g.moveTo(x+cs*.15,y+cs*.5+i*cs*.14);g.lineTo(x+cs*.85,y+cs*.5+i*cs*.14);}else{g.moveTo(x+cs*.5+i*cs*.14,y+cs*.15);g.lineTo(x+cs*.5+i*cs*.14,y+cs*.85);}}g.stroke();g.globalAlpha=1;}
+  if(t.sp==='bomb'){g.strokeStyle='#ffd24a';g.lineWidth=3;g.beginPath();g.arc(x+cs/2,y+cs/2,cs*.44+Math.sin(tt*8)*2,0,7);g.stroke();}
+  if(t.sp==='blast'){const gr=g.createRadialGradient(x+cs/2,y+cs/2,2,x+cs/2,y+cs/2,cs*.5);gr.addColorStop(0,'#fff');gr.addColorStop(.5,'#ff3fa4');gr.addColorStop(1,'#2a0a40');g.fillStyle=gr;g.beginPath();g.arc(x+cs/2,y+cs/2,cs*.44,0,7);g.fill();
+   g.font=`${cs*.5}px serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('🧠',x+cs/2,y+cs/2+2);g.strokeStyle=`hsl(${tt*200%360},100%,70%)`;g.lineWidth=3;g.beginPath();g.arc(x+cs/2,y+cs/2,cs*.46,tt*4,tt*4+4);g.stroke();}
+  if(t.lock){g.strokeStyle='#c9b6ff';g.lineWidth=Math.max(3,cs*.07);g.beginPath();g.moveTo(x+cs*.1,y+cs*.1);g.lineTo(x+cs*.9,y+cs*.9);g.moveTo(x+cs*.9,y+cs*.1);g.lineTo(x+cs*.1,y+cs*.9);g.stroke();g.font=`${cs*.32}px serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('⛓️',x+cs*.78,y+cs*.22);}}
+ g.restore();
+ g.lineCap='round';for(const b of beams){g.strokeStyle='rgba(255,63,164,'+(b.t/.35)+')';g.lineWidth=4;g.beginPath();g.moveTo(b.x1,b.y1);g.lineTo(b.x2,b.y2);g.stroke();}
+ // robot accuracy meter
+ if(!endless&&!over){let p=0,n=0;for(const k in goal){p+=Math.min(1,(k==='score'?score:prog[k])/goal[k]);n++;}p=n?p/n:0;const w=Math.min(300,W*.6),x=(W-w)/2,y=by+cs*N+18;
+  if(y+16<A.H){g.fillStyle='rgba(0,0,0,.5)';g.fillRect(x,y,w,10);g.fillStyle='#2be58f';g.fillRect(x,y,w*p,10);g.font='700 13px Orbitron';g.fillStyle='#cfe';g.textAlign='center';g.fillText('🤖 MODEL TRAINED '+Math.round(p*100)+'%',W/2,y+26);}}}
+A.init({id:'dc',title:'DATA<br>CRUSH',tag:'Match data, clean bad labels and train the smartest AI.',track:'t2',acc:'#14d39a',music:'chill',stages:STAGES,shop:SHOP,facts:FACTS,
+ how:'<b>Swipe</b> a tile into its neighbour (or tap two tiles) to swap. Line up 3 or more to match. Match 4 for a Feature Line, 5 for a Neural Blast, L or T shapes for a Cluster Bomb.',start});
+A.loop(update,draw);
+window.__dc={win:()=>finish(true),get grid(){return grid},anyMove,tryMove,get state(){return state},get over(){return over}};
+})();
+</script></body></html>

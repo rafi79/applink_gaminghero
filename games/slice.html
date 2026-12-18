@@ -1,0 +1,54 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Hero Slice · GamingHero</title>
+<link rel="stylesheet" href="arcade.css"></head><body>
+<script src="bgmap.js"></script><script src="../briefs.js"></script><script src="arcade.js"></script><script src="minikit.js"></script>
+<script>
+(function(){
+const A=AR,M=MK,S=M.S,{rnd,pick,clamp}=A;
+/* HERO SLICE: things fly up. Swipe your energy blade through the ones you must cut. Don't cut the others! */
+const STAGES=[
+ {id:'t1c3',tr:'t1',name:'Phish Swipe',ic:'🎣',head:'SLICE THE PHISH',intro:'Messages are flying at you! SLICE every phishing message with your energy blade. Do NOT slice the real, normal messages.',goal:'Slice 18 phishing messages',tip:'Phishing = fake links, prizes, scary warnings and requests for your PIN or code.',n:18,
+  learn:['Phishing messages pretend to be real to steal your info.','Warning signs: misspelled links, prizes, urgency, asking for PIN/OTP.','When unsure, open the real app yourself instead of the link.'],
+  cut:[['🎣','"Verify: paypa1.com"','A misspelled address = phishing.'],['🎁','"You won an iPhone!"','Free prize bait is phishing.'],['📦','"Parcel held, pay 50tk"','Fake delivery fees are a common scam.'],['🏦','"Bank: confirm your PIN"','Banks never ask for your PIN.'],['⚠️','"Account locked! Click"','Scary urgency is a phishing trick.'],['🔗','bit.ly/fr33-gift','Hidden short links can lead to fake sites.']],
+  keep:[['📚','Teacher: class at 10','A normal message. Don\'t slice it!'],['🎂','Mum: buy a cake?','A normal family message.'],['🧾','Receipt you expected','You made this purchase. It\'s fine.'],['📅','Calendar reminder','A normal reminder.'],['👋','Friend: see you soon','Normal chat.']]},
+ {id:'t2c6',tr:'t2',name:'Feed Builder',ic:'💗',head:'YOU ARE THE ALGORITHM',good:true,intro:'You are the recommendation engine! This user watched lots of 🐱 CAT and ⚽ FOOTBALL videos. Slice the videos to put in their feed. Let everything else fly past.',goal:'Recommend 18 perfect videos',tip:'Slice only cats and football. That is what the user\'s history says they like.',n:18,
+  learn:['Feeds learn from what you watch, like and skip.','The more you watch something, the more you get of it.','This can trap you in a "bubble": mix up what you watch!'],
+  cut:[['🐱','Funny cat video','They watched 20 cat videos: a strong signal.'],['⚽','Football highlights','They liked football clips before.'],['😺','Cat vs cucumber','More of what they enjoy.'],['🏆','Top 10 goals','Matches their football interest.'],['🐈','Sleepy kitten','Cat content fits their taste.']],
+  keep:[['💄','Makeup tutorial','They never watched makeup videos.'],['🚜','Tractor review','No sign they like tractors.'],['🎻','Violin concert','Not in their watch history.'],['📈','Stock market news','Not their interest.']]},
+ {id:'t3c3',tr:'t3',name:'Truth Detective',ic:'🕵️',head:'SLICE THE HALLUCINATIONS',intro:'The chatbot is answering questions, but some answers are made up! SLICE every hallucination. Leave the true facts alone.',goal:'Slice 18 hallucinations',tip:'AI can sound very confident and still be wrong. Fake books, fake quotes and fake links are classic hallucinations.',n:18,
+  learn:['A hallucination is when AI confidently makes something up.','AI can invent books, quotes, links and numbers.','Always check important facts with trusted sources.'],
+  cut:[['📚','Book that doesn\'t exist','AI sometimes invents books.'],['☀️','"Sun is 5 km away"','Confident but wrong: a hallucination.'],['💬','Made-up scientist quote','AI can invent quotes.'],['📅','"Bangladesh born in 1066"','Wrong date. Check facts!'],['🔗','Link to a fake page','Hallucinated links are common.'],['🐘','"Elephants can fly"','Nonsense stated as fact.']],
+  keep:[['🌍','Earth orbits the Sun','That was a true fact!'],['💧','Water boils at 100°C','That was true (at sea level).'],['🇧🇩','Dhaka is the capital','That was true!'],['🫀','The heart pumps blood','That was true!'],['➗','2 + 2 = 4','That was true!']]},
+ {id:'t4c1',tr:'t4',name:'Don\'t Feed the Bot',ic:'🤖',head:'PROTECT YOUR SECRETS',intro:'Things are flying up into the chatbot! SLICE every secret before the bot sees it: passwords, codes, ID and card numbers. Let normal questions through.',goal:'Slice 18 secrets',tip:'Questions about the world are fine. Anything that could unlock your money, accounts or identity: slice it!',n:18,big:'🤖',
+  learn:['Never give AI your passwords, OTPs, card or ID numbers.','Chats may be saved and seen by others.','Ask your question without the private details.'],
+  cut:[['🔑','My password','Never give AI your passwords.'],['💳','Card no. 4321 8876…','Card numbers must stay private.'],['🪪','My NID number','ID numbers can be used for fraud.'],['🏠','My home address','Keep your address private.'],['📲','Bank OTP 482913','Never share OTP codes, even with AI.'],['🩺','Friend\'s health secret','Other people\'s secrets are not yours to share.']],
+  keep:[['🌋','"How do volcanoes work?"','A safe question. Let it through!'],['🍛','"Easy biryani recipe?"','A safe question.'],['🧮','"Explain fractions"','A safe question.'],['✈️','"Fun facts: planes"','A safe question.'],['📖','"Summarise this story"','A safe question.']]}];
+let st,CUT,KEEP,its=[],halves=[],trail=[],down=false,sp=0,T=0,lx=0,ly=0;
+function start(s,endless){st=s;CUT=M.items(s.cut,false).map(x=>(x.cut=1,x));KEEP=M.items(s.keep,true).map(x=>(x.cut=0,x));its=[];halves=[];trail=[];sp=.8;T=0;
+ M.reset(s,endless,{goal:s.n,time:80});A.toastTip('<b>Swipe</b> across the things you must slice!',3000);}
+function toss(){const W=A.W,H=A.H,cut=Math.random()<.6,it=Object.assign({},pick(cut?CUT:KEEP));it.x=rnd(W*.15,W*.85);it.y=H+50;
+ const peak=rnd(H*.25,H*.5),g=520*M.speed()*M.speed();it.vy=-Math.sqrt(2*g*(H+50-peak));it.vx=(W/2-it.x)*rnd(.15,.45);it.g=g;it.r=rnd(-1,1);it.vr=rnd(-1.5,1.5);its.push(it);}
+A.onDown=(x,y)=>{down=true;lx=x;ly=y;trail=[[x,y,.25]];};A.onUp=()=>{down=false;};
+A.onMove=(x,y)=>{if(!down||!st||S.over)return;trail.push([x,y,.25]);if(trail.length>14)trail.shift();
+ for(let i=its.length-1;i>=0;i--){const it=its[i];if(segDist(it.x,it.y,lx,ly,x,y)<44){its.splice(i,1);slice(it,x-lx,y-ly);}}lx=x;ly=y;};
+function segDist(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy||1,t=clamp(((px-ax)*dx+(py-ay)*dy)/l,0,1);return Math.hypot(px-ax-t*dx,py-ay-t*dy);}
+function slice(it,dx,dy){A.sfx('whoosh');const a=Math.atan2(dy,dx);
+ for(const s of[-1,1])halves.push({it,x:it.x,y:it.y,vx:it.vx+Math.cos(a+s*1.57)*140,vy:it.vy*.3+Math.sin(a+s*1.57)*140-80,r:it.r,vr:s*4,side:s,t:1,g:it.g});
+ if(it.cut)M.good(it.x,it.y,it,100);else M.bad(it.x,it.y,it.why,'Don\'t slice: '+it.l);}
+function update(dt){if(!M.tick(dt))return;T+=dt;const H=A.H;
+ sp-=dt;if(sp<=0){toss();if(Math.random()<.25+T/200)setTimeout(toss,180);sp=rnd(.85,1.3)/((1+T/150)*S.diff);}
+ for(let i=its.length-1;i>=0;i--){const it=its[i];it.vy+=it.g*dt;it.x+=it.vx*dt;it.y+=it.vy*dt;it.r+=it.vr*dt;
+  if(it.y>H+80&&it.vy>0){its.splice(i,1);if(it.cut){S.combo=0;M.ui();}}}
+ for(let i=halves.length-1;i>=0;i--){const h=halves[i];h.vy+=h.g*dt;h.x+=h.vx*dt;h.y+=h.vy*dt;h.r+=h.vr*dt;h.t-=dt*.8;if(h.t<=0)halves.splice(i,1);}
+ for(const p of trail)p[2]-=dt;while(trail.length&&trail[0][2]<=0)trail.shift();}
+function draw(g){if(!st){M.veil(g,.4);return;}const W=A.W,H=A.H,acc=M.TC[st?st.tr:'t1'];M.veil(g,.35);
+ if(st&&st.big){if(window.GH3D&&GH3D.ok){try{g.drawImage(GH3D.token(st.big,acc,128),W/2-44,66,88,88);}catch(e){}}else{g.save();g.globalAlpha=.9;g.font='70px serif';g.textAlign='center';g.textBaseline='middle';g.fillText(st.big,W/2,110);g.restore();}}
+ const td=window.GH3D&&GH3D.ok;const gem=c=>{try{return GH3D.prop('gem',c,128);}catch(e){return null;}};
+ for(const it of its){if(td){const gm=gem(acc);if(gm){g.save();g.translate(it.x,it.y);g.rotate(it.r*.3);g.globalAlpha=.92;g.drawImage(gm,-62,-66,124,124);g.restore();}}M.drawItem(g,it.x,it.y,it,1.05,it.r*.3);}
+ for(const h of halves){g.save();g.globalAlpha=Math.max(0,h.t);g.translate(h.x,h.y);g.rotate(h.r*.3);g.beginPath();g.rect(h.side<0?-150:0,-100,150,200);g.clip();M.drawItem(g,0,0,h.it,1.05);g.restore();}
+ if(trail.length>1){g.save();g.lineCap='round';g.lineJoin='round';g.shadowColor=acc;g.shadowBlur=20;
+  for(let i=1;i<trail.length;i++){const a=trail[i-1],b=trail[i],k=i/trail.length;g.strokeStyle=`rgba(255,255,255,${k})`;g.lineWidth=2+k*10;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();}g.restore();}
+ M.hero(54,H-20,1,T,{aim:true});}
+M.run({id:'hs',title:'HERO<br>SLICE',tag:'Swipe your blade. Slice only the right things.',music:'rush',stages:STAGES,
+ how:'Things fly up from below. <b>Swipe</b> (or click and drag) across them to slice. Slice only the ones the mission asks for. Slicing a <b>wrong</b> one costs a ❤️.',start,update,draw});
+})();
+</script></body></html>

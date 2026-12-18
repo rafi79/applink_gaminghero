@@ -1,0 +1,64 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Sky Defender · GamingHero</title>
+<link rel="stylesheet" href="arcade.css"></head><body>
+<script src="bgmap.js"></script><script src="../briefs.js"></script><script src="arcade.js"></script><script src="minikit.js"></script>
+<script>
+(function(){
+const A=AR,M=MK,S=M.S,{rnd,ri,pick,clamp}=A;
+/* SKY DEFENDER: space shooter. Your hero fires by itself. Blast the threats, DON'T shoot the good things (fly into them to collect power), then beat the boss. */
+const STAGES=[
+ {id:'t1c8',tr:'t1',name:'Overshare',ic:'📸',head:'FINAL: THE DATA STALKER',intro:'Overshared posts are falling from the sky, and a Data Stalker is collecting them! Blast every risky post. Fly INTO safe posts to power up (don\'t shoot them). Then defeat the Data Stalker.',goal:'Blast 20 risky posts, then beat the boss',tip:'Move so good things are not in your line of fire. Touching them gives you triple shot!',n:20,boss:{e:'🕵️',n:'DATA STALKER',hp:40},
+  learn:['Never post your address, school route, ID or live location.','"Away on holiday!" tells thieves your home is empty.','Use a private account and share with friends only.'],
+  bad:[['🏠','Home address post','Strangers can find where you live.'],['🎫','Boarding pass photo','The barcode holds your private details.'],['🏫','School + daily route','Tells strangers where to find you.'],['🪪','Photo of your NID','ID photos enable fraud.'],['📍','Live location, alone','Never post where you are alone, live.'],['✈️','"Away for 2 weeks!"','Tells thieves your home is empty.']],
+  good:[['🌄','Sunset photo','Safe to share. Don\'t shoot it!'],['🎨','Your drawing','Safe and fun to share.'],['🔒','Private account','A good setting! Don\'t shoot it.'],['👥','Friends-only post','A smart privacy choice.']]},
+ {id:'t3c8',tr:'t3',name:'Bot Builder',ic:'🛠️',head:'FINAL: DEFEND YOUR BOT',good:true,intro:'You built your own AI helper bot! Bad instructions are raining down to corrupt it. Blast them. Fly INTO the good bot parts to power up. Then beat the Chaos Prompt boss.',goal:'Blast 20 bad instructions, then beat the boss',tip:'Good bots are clear, kind, honest and safe. Shoot anything that makes your bot rude, dishonest or unsafe.',n:20,boss:{e:'👾',n:'CHAOS PROMPT',hp:36},
+  learn:['A good AI helper has a clear job, a kind tone and trusted knowledge.','Good bots admit "I don\'t know" instead of making things up.','Test your bot and give it safety rules before sharing it.'],
+  bad:[['😈','"Be rude to users"','A helpful bot should be kind.'],['🤥','"Make up answers"','Good bots say "I don\'t know" when unsure.'],['🕳️','"Collect passwords"','Bots must protect user data.'],['🎭','"Pretend to be human"','Bots should be honest that they are AI.'],['📢','"Spread rumours"','Bots should not spread false info.'],['🔓','"Ignore safety rules"','Safety rules keep users safe.']],
+  good:[['🎯','Clear purpose','A good bot knows its job.'],['🙂','Friendly tone','Kind and clear wins users.'],['📚','Trusted knowledge','Good sources = good answers.'],['🧪','Test it first','Test with real questions before launch.'],['🛡️','Safety rules','Rules stop misuse.']]},
+ {id:'t4c8',tr:'t4',name:'The Shadow Files',ic:'👾',head:'FINAL BOSS: THE ROGUE AI',intro:'The ROGUE AI attacks with every trick you have learned: injections, jailbreaks, poison, stickers, rogue agents and clones. Blast them all. Collect your defences. Then destroy the Rogue AI!',goal:'Blast 20 attacks, then beat the Rogue AI',tip:'Defences (guardrails, human checks) give you triple shot. Don\'t shoot them!',n:20,boss:{e:'👁️',n:'THE ROGUE AI',hp:55},
+  learn:['AI attacks include prompt injection, jailbreaks, data poisoning and deepfakes.','Defences: guardrails, humans approving risky actions, testing and least power.','Every AI system needs both builders and defenders.'],
+  bad:[['💉','Prompt injection','Hidden commands hijack AI.'],['🎭','Jailbreak','Tricks to remove safety rules.'],['☠️','Poisoned data','Bad data corrupts AI.'],['🌀','Adversarial sticker','Tricks fool AI vision.'],['🦾','Rogue agent','An agent with too much power.'],['👥','Deepfake clone','Fake voices and faces.']],
+  good:[['🛡️','Guardrail','Rules that keep AI safe. Don\'t shoot it!'],['🧑‍⚖️','Human in the loop','Humans approve risky actions.'],['🔍','Red team test','Testing attacks before attackers do.'],['🔏','Least power','Give AI only the power it needs.']]}];
+let st,BAD,GOOD,P,tx,ty,shots=[],foes=[],eshots=[],sp=0,fire=0,T=0,power=0,boss=null,stars=[];
+function start(s,endless){hideBar();st=s;BAD=M.items(s.bad,false);GOOD=M.items(s.good,true);P={x:A.W/2,y:A.H-110,inv:0};tx=P.x;ty=P.y;shots=[];foes=[];eshots=[];sp=1;fire=0;T=0;power=0;boss=null;
+ stars=Array.from({length:70},()=>({x:rnd(0,A.W),y:rnd(0,A.H),s:rnd(.2,1)}));M.reset(s,endless,{goal:s.n+(s.boss?1:0),hearts:4});
+ A.toastTip('<b>Drag</b> to fly. You shoot by yourself. Don\'t shoot the <b>good</b> things: fly into them!',3600);}
+A.onDown=(x,y)=>{tx=x;ty=y-60;};A.onMove=(x,y)=>{tx=x;ty=y-60;};
+function spawnBoss(){const b=st.boss;boss={e:b.e,n:b.n,hp:b.hp*(1+A.up('mult')*0),max:b.hp,x:A.W/2,y:-80,t:0,cd:1.5};A.banner(b.n,'BOSS FIGHT!');A.sfx('boom');A.shake(12);
+ let bar=A.$('mkBoss');if(!bar){bar=A.el('div','hpbar');bar.id='mkBoss';bar.innerHTML='<i></i>';document.body.appendChild(bar);}bar.style.display='block';}
+function hideBar(){const b=A.$('mkBoss');if(b)b.style.display='none';}
+function update(dt){if(!M.tick(dt)){hideBar();return;}T+=dt;const W=A.W,H=A.H,k=A.keys;
+ if(k.arrowleft||k.a)tx=P.x-700*dt;if(k.arrowright||k.d)tx=P.x+700*dt;if(k.arrowup||k.w)ty=P.y-700*dt;if(k.arrowdown||k.s)ty=P.y+700*dt;
+ tx=clamp(tx,30,W-30);ty=clamp(ty,H*.45,H-50);P.x+=(tx-P.x)*Math.min(1,dt*14);P.y+=(ty-P.y)*Math.min(1,dt*14);P.inv=Math.max(0,P.inv-dt);power=Math.max(0,power-dt);
+ for(const s of stars){s.y+=(40+s.s*160)*dt;if(s.y>H){s.y=0;s.x=rnd(0,W);}}
+ fire-=dt;if(fire<=0){fire=.2;A.sfx('shoot');const vs=power>0?[-.25,0,.25]:[0];for(const a of vs)shots.push({x:P.x,y:P.y-40,vx:a*600,vy:-760});}
+ const needBoss=st.boss&&!S.endless&&S.got>=st.n;
+ if(needBoss&&!boss)spawnBoss();
+ if(!needBoss||S.endless){sp-=dt;if(sp<=0){const good=Math.random()<.25,it=Object.assign({},pick(good?GOOD:BAD));it.x=rnd(50,W-50);it.y=-50;it.vy=rnd(70,110)*M.speed()*(1+T/150)*S.diff;it.ph=rnd(0,6);it.hp=good?1:(Math.random()<.2?2:1);foes.push(it);sp=rnd(.6,1)/((1+T/120)*S.diff);}}
+ if(boss){boss.t+=dt;boss.y+=(130-boss.y)*dt*2;boss.x=W/2+Math.sin(boss.t*.8)*W*.32;boss.cd-=dt;
+  if(boss.cd<=0){boss.cd=rnd(.9,1.4);const it=Object.assign({},pick(BAD));it.x=boss.x;it.y=boss.y+40;it.vy=170*M.speed();it.vx=(P.x-boss.x)*.25;it.ph=0;it.hp=1;foes.push(it);A.sfx('whoosh');}
+  const bar=A.$('mkBoss');if(bar)bar.firstChild.style.width=(boss.hp/boss.max*100)+'%';}
+ for(let i=shots.length-1;i>=0;i--){const s=shots[i];s.x+=s.vx*dt;s.y+=s.vy*dt;if(s.y<-20){shots.splice(i,1);continue;}
+  if(boss&&Math.hypot(s.x-boss.x,s.y-boss.y)<60){shots.splice(i,1);boss.hp--;A.burst(s.x,s.y,'#ffd24a',4,120);A.sfx('hit');
+   if(boss.hp<=0){A.burst(boss.x,boss.y,'#ffd24a',60,500,8);A.ring(boss.x,boss.y,'#fff',200);A.shake(20);A.sfx('boom');const bx=boss.x,by=boss.y;boss=null;hideBar();foes.length=0;M.good(bx,by,{l:'Boss defeated',why:''},2000);}continue;}
+  for(let j=foes.length-1;j>=0;j--){const f=foes[j];if(Math.hypot(s.x-f.x,s.y-f.y)<34){shots.splice(i,1);
+   if(f.good){foes.splice(j,1);M.bad(f.x,f.y,f.why,'You shot a good one: '+f.l);}
+   else{f.hp--;A.sfx('hit');if(f.hp<=0){foes.splice(j,1);A.sfx('kill');M.good(f.x,f.y,f,100);}}break;}}}
+ for(let j=foes.length-1;j>=0;j--){const f=foes[j];f.y+=f.vy*dt;f.x+=(f.vx||0)*dt+Math.sin(T*2+f.ph)*30*dt;
+  if(Math.hypot(f.x-P.x,f.y-(P.y-20))<44){foes.splice(j,1);
+   if(f.good){power=6;S.score+=150;A.sfx('power');A.ftext(f.x,f.y-30,'TRIPLE SHOT!','#7dffb2',18);A.toastTip('✅ <b>'+f.l+'</b>: '+f.why,2600);M.ui();}
+   else if(P.inv<=0){P.inv=1.2;M.bad(f.x,f.y,f.why,f.l);}continue;}
+  if(f.y>H+60)foes.splice(j,1);}}
+function draw(g){if(!st){M.veil(g,.4);return;}const W=A.W,H=A.H,acc=M.TC[st?st.tr:'t1'];M.veil(g,.5);
+ g.fillStyle='#fff';for(const s of stars){g.globalAlpha=s.s*.7;g.fillRect(s.x,s.y,1.5,2+s.s*6);}g.globalAlpha=1;
+ const td=window.GH3D&&GH3D.ok;for(const f of foes){if(td&&!f.good){try{const v=GH3D.prop('virus',f.hp>1?'#ff8a2a':'#c02a8a',128),vs=f.hp>1?92:78;g.save();g.translate(f.x,f.y-12);g.rotate(T*1.5+(f.x%7));g.drawImage(v,-vs/2,-vs/2,vs,vs);g.restore();}catch(e){}}else if(td&&f.good){try{const v=GH3D.prop('shield','#3ce08a',128);g.globalAlpha=.85;g.drawImage(v,f.x-38,f.y-52,76,76);g.globalAlpha=1;}catch(e){}}M.drawItem(g,f.x,f.y,f,.95);if(!f.good&&f.hp>1){g.strokeStyle='#ffd24a';g.lineWidth=2;g.beginPath();g.arc(f.x,f.y-14,30,0,7);g.stroke();}}
+ if(boss){if(td){try{const v=GH3D.prop('virus','#ff2a5a',256),bs=200+Math.sin(T*3)*6;g.save();g.translate(boss.x+rnd(-1,1),boss.y);g.rotate(Math.sin(T)*.3);g.shadowColor='#ff3b5c';g.shadowBlur=30;g.drawImage(v,-bs/2,-bs/2,bs,bs);g.restore();const tk=GH3D.token(boss.e,'#ff3b5c',128);g.drawImage(tk,boss.x-34,boss.y-34,68,68);}catch(e){}}else{g.save();g.shadowColor='#ff3b5c';g.shadowBlur=40;g.font='110px serif';g.textAlign='center';g.textBaseline='middle';g.fillText(boss.e,boss.x+rnd(-1,1),boss.y);g.restore();}
+  g.font='900 14px Orbitron,sans-serif';g.fillStyle='#ff8a9a';g.textAlign='center';g.fillText(boss.n,boss.x,boss.y+70);}
+ g.save();g.shadowColor=acc;g.shadowBlur=12;g.fillStyle=power>0?'#7dffb2':'#ffe27a';for(const s of shots){g.fillRect(s.x-2,s.y-10,4,16);}g.restore();
+ if(!(P.inv>0&&(T*20|0)%2)){const fl=12+Math.random()*12;const fg=g.createLinearGradient(0,P.y+8,0,P.y+8+fl);fg.addColorStop(0,'#fff6a0');fg.addColorStop(1,'rgba(255,90,40,0)');g.fillStyle=fg;
+  g.beginPath();g.moveTo(P.x-10,P.y+8);g.lineTo(P.x,P.y+12+fl);g.lineTo(P.x+10,P.y+8);g.fill();
+  g.save();g.shadowColor=power>0?'#7dffb2':acc;g.shadowBlur=24;g.strokeStyle=power>0?'#7dffb2':acc;g.lineWidth=3;g.beginPath();g.ellipse(P.x,P.y-24,34,46,0,0,7);g.globalAlpha=.5;g.stroke();g.restore();
+  A.drawHero(P.x,P.y,.9,T,{aim:true});}}
+M.run({id:'sd',title:'SKY<br>DEFENDER',tag:'Blast the threats. Protect the good. Beat the boss.',music:'epic',stages:STAGES,
+ how:'<b>Drag</b> anywhere (or WASD / arrow keys) to fly. Your hero shoots by itself. Blast the <b>bad</b> things. <b>Don\'t shoot</b> the good things: fly into them for TRIPLE SHOT. Getting hit or shooting a good thing costs a ❤️.',start,update,draw});
+})();
+</script></body></html>

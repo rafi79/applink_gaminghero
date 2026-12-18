@@ -1,0 +1,58 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Mind Match · GamingHero</title>
+<link rel="stylesheet" href="arcade.css"></head><body>
+<script src="bgmap.js"></script><script src="../briefs.js"></script><script src="arcade.js"></script><script src="minikit.js"></script>
+<script>
+(function(){
+const A=AR,M=MK,S=M.S,{rnd,pick,clamp}=A;
+/* MIND MATCH: flip two cards at a time and match each thing with its meaning. */
+const STAGES=[
+ {id:'t1c7',tr:'t1',name:'Permission Patrol',ic:'👁️',head:'WHAT DOES THE APP NEED?',intro:'Apps keep asking for permissions. Match each app with the ONLY permission it really needs. Anything extra could be spyware!',goal:'Match all 6 pairs',tip:'Remember where you saw each card. Ask: does this app REALLY need that?',
+  learn:['Only give apps the permissions they really need.','A flashlight or calculator asking for contacts or mic is a red flag.','Check app permissions in your phone settings regularly.'],
+  pairs:[['🔦','Flashlight app','Needs: flash only','A flashlight never needs your contacts or location.'],['🗺️','Maps app','Needs: location','Maps need location to guide you.'],['📸','Camera app','Needs: camera','Camera apps need the camera, not your SMS.'],['🎮','Puzzle game','Needs: nothing special','Games asking for SMS or contacts are suspicious.'],['🧮','Calculator','Needs: no permissions','A calculator that wants your mic is a red flag.'],['🎙️','Voice recorder','Needs: microphone','Only give the mic to apps that really record.']]},
+ {id:'t2c8',tr:'t2',name:'Brain Builder',ic:'🧠',head:'BUILD A NEURAL NETWORK',good:true,intro:'Build an AI brain! Match each part of a neural network with what it does. Match them all and your network comes alive.',goal:'Match all 6 pairs',tip:'Data goes IN, through the hidden layers, and an answer comes OUT.',
+  learn:['A neural network is layers of tiny connected units.','Data goes in, hidden layers find patterns, the output gives the answer.','Training adjusts the connection strengths (weights) to fix mistakes.'],
+  pairs:[['🧠','Neural network','Layers of connected units','Inspired by brain neurons.'],['📥','Input layer','Takes in the data','The first layer sees the raw pixels or words.'],['🔀','Hidden layers','Find patterns step by step','Each layer finds bigger patterns.'],['📤','Output layer','Gives the answer: "cat!"','The last layer makes the prediction.'],['🎚️','Weights','Strength of each connection','Training changes the weights.'],['🏋️','Training','Fixing weights after mistakes','The network learns from its errors.']]},
+ {id:'t3c5',tr:'t3',name:'Studio Remix',ic:'🎭',head:'THE AI STUDIO',good:true,intro:'Welcome to the AI studio! Match each AI tool with what it creates. Some tools need extra care: voices and faces belong to real people.',goal:'Match all 6 pairs',tip:'Think about what goes IN (text, voice) and what comes OUT (picture, song, video).',
+  learn:['AI can make pictures, music, voices and videos from text.','Copying a real person\'s voice or face needs their permission.','Label AI-made content so people know.'],
+  pairs:[['🖼️','Image generator','Makes pictures from text','You describe it; the AI draws it.'],['🎵','Music AI','Makes songs and beats','It learned from lots of music.'],['🗣️','Voice clone','Copies a real voice','Needs permission: voices are personal.'],['🎬','Video AI','Makes video clips','AI video can look very real.'],['📝','Chatbot','Writes and answers text','It predicts the next words.'],['🏷️','"Made with AI" label','Tells people it is AI','Labels keep your audience informed.']]},
+ {id:'t4c7',tr:'t4',name:'Clone Call',ic:'👥',head:'BEAT THE VOICE CLONE',intro:'Scammers can now copy a voice from a few seconds of audio. Match each scam sign with the SAFE thing to do.',goal:'Match all 6 pairs',tip:'The safe move is almost always: pause, then check using a different way (call back, safe word).',
+  learn:['AI can clone a voice from a short clip and fake a video call.','Hang up and call the person back on their real number.','Agree a family "safe word" for emergencies.'],
+  pairs:[['📞','"Mum" crying, needs money','Hang up, call her back','Voice clones can copy family voices.'],['🔐','Family safe word','Ask for it on odd calls','A clone cannot know your secret word.'],['🎥','"Boss" video: pay now','Check another way','Deepfake video calls have fooled companies.'],['⏱️','"No time! Do it NOW!"','Pause: pressure = scam','Scammers rush you so you don\'t think.'],['🎙️','Your voice posted publicly','Keep voice clips private','A few seconds of audio can be cloned.'],['🤖','Odd pauses, flat tone','Be suspicious','Clones can sound slightly off.']]}];
+let st,cards=[],open=[],lock=0,T=0,miss=0,L={};
+function layout(){const W=A.W,H=A.H,n=cards.length,cols=W<H?3:4,rows=Math.ceil(n/cols),top=100,bot=H-20;
+ const cw=Math.min(210,(W-20)/cols-10),ch=Math.min(cw*1.25,(bot-top)/rows-10);L={cols,cw,ch,ox:(W-(cw+10)*cols+10)/2,oy:top+((bot-top)-(ch+10)*rows+10)/2};
+ cards.forEach((c,i)=>{c.x=L.ox+(i%cols)*(L.cw+10);c.y=L.oy+Math.floor(i/cols)*(L.ch+10);});}
+A.onResize=()=>{if(st)layout();};
+function deal(s){st=s;cards=[];s.pairs.forEach((p,k)=>{cards.push({k,side:0,e:p[0],t:p[1],why:p[3],f:0,want:0,done:false});cards.push({k,side:1,e:'',t:p[2],why:p[3],f:0,want:0,done:false});});
+ cards.sort(()=>Math.random()-.5);open=[];lock=0;layout();}
+function start(s,endless){deal(s);T=0;miss=0;M.reset(s,endless,{goal:s.pairs.length,time:endless?0:150,hearts:3});
+ if(endless){S.limit=0;}A.toastTip('<b>Tap</b> two cards. Match each thing with its <b>meaning</b>!',3200);}
+A.onDown=(x,y)=>{if(!st||S.over||lock>0)return;const c=cards.find(c=>x>c.x&&x<c.x+L.cw&&y>c.y&&y<c.y+L.ch);if(!c||c.done||c.want)return;
+ c.want=1;A.sfx('click');open.push(c);if(open.length===2){const [a,b]=open;
+  if(a.k===b.k){a.done=b.done=true;open=[];setTimeout(()=>{M.good((a.x+b.x)/2+L.cw/2,(a.y+b.y)/2+L.ch/2,{l:st.pairs[a.k][1],why:a.why},200);A.toastTip('✅ <b>'+st.pairs[a.k][1]+'</b>: '+a.why,3000);
+   if(S.endless&&cards.every(c=>c.done)){setTimeout(()=>{if(!S.over){deal(pick(STAGES));A.banner('NEW DECK!');}},900);}},250);}
+  else{lock=1;miss++;S.combo=0;if(miss%4===0&&!S.endless){M.bad(A.W/2,A.H/2,'Too many wrong guesses! Slow down and remember where cards are.');}
+   setTimeout(()=>{a.want=b.want=0;open=[];lock=0;},950);}}};
+function update(dt){if(!M.tick(dt))return;T+=dt;for(const c of cards){const tgt=c.done||c.want?1:0;c.f+=(tgt-c.f)*Math.min(1,dt*10);}}
+function wrap(g,t,w){const out=[];let line='';for(const word of t.split(' ')){const tt=line?line+' '+word:word;if(g.measureText(tt).width>w&&line){out.push(line);line=word;}else line=tt;}out.push(line);return out;}
+function draw(g){if(!st){M.veil(g,.4);return;}M.veil(g,.45);const acc=M.TC[st?st.tr:'t1'];
+ for(const c of cards){const sx=Math.abs(Math.cos(c.f*Math.PI)),face=c.f>.5,cx=c.x+L.cw/2,cy=c.y+L.ch/2;
+  g.save();g.translate(cx,cy);g.scale(Math.max(.02,sx),1);
+  g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(0,L.ch/2+6,L.cw*.42,7,0,0,7);g.fill();
+  const td=window.GH3D&&GH3D.ok;
+  if(!face){if(td&&M.slab(g,-L.cw/2,-L.ch/2,L.cw,L.ch,A.shade(acc,-45),{glow:.15})){const tk=GH3D.token(st.ic,acc,128),ts=Math.min(L.cw,L.ch)*.55;g.save();g.shadowColor='rgba(0,0,0,.5)';g.shadowBlur=10;g.shadowOffsetY=4;g.drawImage(tk,-ts/2,-ts/2,ts,ts);g.restore();}
+   else{const gr=g.createLinearGradient(0,-L.ch/2,0,L.ch/2);gr.addColorStop(0,A.shade(acc,10));gr.addColorStop(1,A.shade(acc,-70));g.fillStyle=gr;g.beginPath();g.roundRect(-L.cw/2,-L.ch/2,L.cw,L.ch,14);g.fill();
+   g.strokeStyle='rgba(255,255,255,.5)';g.lineWidth=2;g.stroke();g.font=Math.min(L.cw,L.ch)*.38+'px serif';g.textAlign='center';g.textBaseline='middle';g.globalAlpha=.85;g.fillText(st.ic,0,4);g.globalAlpha=1;}
+   g.fillStyle=`rgba(0,0,0,${(1-sx)*.45})`;g.beginPath();g.roundRect(-L.cw/2,-L.ch/2,L.cw,L.ch,14);g.fill();}
+  else{if(!(td&&M.slab(g,-L.cw/2,-L.ch/2,L.cw,L.ch,c.done?'#1f7a52':'#e9eef8',{glow:c.done?.2:.02,rough:.5}))){g.fillStyle=c.done?'rgba(20,60,40,.95)':'rgba(240,244,255,.97)';g.beginPath();g.roundRect(-L.cw/2,-L.ch/2,L.cw,L.ch,14);g.fill();}g.beginPath();g.roundRect(-L.cw/2,-L.ch/2,L.cw,L.ch,14);
+   if(c.done){g.save();g.shadowColor='#7dffb2';g.shadowBlur=16;g.strokeStyle='#7dffb2';g.lineWidth=3;g.stroke();g.restore();}
+   const col=c.done?'#fff':'#141a2e';g.fillStyle=col;g.textAlign='center';g.textBaseline='middle';
+   const fs=Math.max(13,Math.min(20,L.cw*.11));g.font=`700 ${fs}px Rajdhani,Inter,sans-serif`;const lines=wrap(g,c.t,L.cw-16);
+   if(c.side===0){if(td){const tk=GH3D.token(c.e,acc,128),ts=Math.min(L.cw,L.ch)*.42;g.drawImage(tk,-ts/2,-L.ch*.14-ts/2,ts,ts);}else{g.font=Math.min(L.cw,L.ch)*.32+'px serif';g.fillText(c.e,0,-L.ch*.14);}g.font=`800 ${fs}px Rajdhani,Inter,sans-serif`;lines.forEach((l,i)=>g.fillText(l,0,L.ch*.2+i*(fs+2)));}
+   else{g.fillStyle=c.done?'#7dffb2':acc;g.font=`900 ${fs*.7}px Orbitron,sans-serif`;g.fillText('MEANING',0,-L.ch/2+16);g.fillStyle=col;g.font=`700 ${fs}px Rajdhani,Inter,sans-serif`;
+    const h0=-(lines.length-1)*(fs+3)/2;lines.forEach((l,i)=>g.fillText(l,0,h0+i*(fs+3)+6));}}
+  g.restore();}}
+M.run({id:'mm',title:'MIND<br>MATCH',tag:'Flip, remember, match.',music:'chill',stages:STAGES,
+ how:'<b>Tap</b> two cards to flip them. Match each <b>thing</b> with its <b>meaning</b> card. Remember where cards are! Every 4 wrong guesses cost a ❤️. Beat the clock.',start,update,draw});
+})();
+</script></body></html>

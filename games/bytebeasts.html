@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>ByteBeasts: Cyber Island Adventure</title>
+<style>
+@font-face{font-family:'Russo One';src:url(../assets/fonts/russo-one-latin-400-normal.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Chakra Petch';font-weight:700;src:url(../assets/fonts/chakra-petch-latin-700-normal.woff2) format('woff2');font-display:swap}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1030;color:#fff;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#view{position:fixed;inset:0}#view canvas{display:block}
+.R{font-family:'Russo One',system-ui,sans-serif}.K{font-family:'Chakra Petch',system-ui,sans-serif;font-weight:700;letter-spacing:.08em}
+button{font:inherit;color:inherit;cursor:pointer}
+.ov{position:fixed;inset:0;display:none;z-index:20}.ov.on{display:flex}
+/* loading */
+#load{position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#2a3a8a,#0b1030);transition:opacity .5s}#load.gone{opacity:0;pointer-events:none}
+#load b{font:400 22px 'Russo One',sans-serif;letter-spacing:.06em;animation:pl 1s ease-in-out infinite alternate}@keyframes pl{to{opacity:.4}}
+/* title */
+#title{align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:20px;background:linear-gradient(180deg,rgba(10,16,48,.2),rgba(10,16,48,.75))}
+.pick{display:inline-block;padding:7px 14px;border-radius:99px;background:linear-gradient(90deg,#ffd23a,#ff8a2b);color:#2a1300;font:700 12px 'Chakra Petch',sans-serif;letter-spacing:.14em;box-shadow:0 6px 20px rgba(255,180,40,.4)}
+#title h1{margin:14px 0 4px;font:400 clamp(38px,9vw,78px)/1 'Russo One',sans-serif;background:linear-gradient(180deg,#fff,#9fe0ff 55%,#4a9bff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #12204a) drop-shadow(0 10px 24px rgba(40,140,255,.5))}
+#title h2{margin:0;font:700 clamp(13px,3.4vw,18px) 'Chakra Petch',sans-serif;letter-spacing:.28em;color:#ffd23a;text-shadow:0 2px 0 #3a2000}
+#title p{max-width:560px;margin:14px auto 6px;font-size:15px;line-height:1.45;color:#dfe8ff;text-shadow:0 1px 3px #000}
+#ttImgs{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin:10px 0 16px;max-width:560px}
+#ttImgs img{width:clamp(52px,11vw,78px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--c) 45%,transparent),transparent 70%);animation:bob 2.4s ease-in-out infinite}
+#ttImgs img:nth-child(2n){animation-delay:-1.2s}@keyframes bob{50%{transform:translateY(-6px)}}
+.bgo{display:block;width:100%;margin-top:12px;padding:13px 18px;border:0;border-radius:14px;background:linear-gradient(180deg,#ffe066,#ffb02a);color:#2a1300;font:400 18px 'Russo One',sans-serif;letter-spacing:.04em;box-shadow:0 5px 0 #b06a00,0 10px 24px rgba(0,0,0,.35)}
+.bgo:active{transform:translateY(3px);box-shadow:0 2px 0 #b06a00}
+#title .bgo{width:auto;min-width:260px;font-size:21px;padding:15px 28px}
+#btReset{margin-top:12px;background:none;border:0;color:#9fb0d8;font-size:12.5px;text-decoration:underline}
+/* hud */
+#hud{position:fixed;left:0;right:0;top:0;z-index:10;padding:calc(8px + env(safe-area-inset-top)) 10px 0;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.hr{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#zone{display:flex;align-items:center;gap:6px;padding:6px 11px;border-radius:99px;background:rgba(10,16,48,.72);border:1px solid rgba(255,255,255,.18);font:700 11.5px 'Chakra Petch',sans-serif;letter-spacing:.08em;backdrop-filter:blur(6px)}
+#zone i{width:9px;height:9px;border-radius:50%}
+#keys{display:flex;gap:3px;padding:4px 7px;border-radius:99px;background:rgba(10,16,48,.72);border:1px solid rgba(255,255,255,.18)}
+#keys span{width:24px;height:24px;display:grid;place-items:center;border-radius:50%;font-size:13px;filter:grayscale(1) opacity(.45)}
+#keys span.got{filter:none;background:color-mix(in srgb,var(--c) 40%,transparent);box-shadow:0 0 10px var(--c)}
+.mst{margin-left:auto;padding:6px 11px;border-radius:99px;background:rgba(10,16,48,.72);border:1px solid rgba(255,210,58,.5);font:700 11.5px 'Chakra Petch',sans-serif;letter-spacing:.08em;color:#ffd23a}
+.hb{pointer-events:auto;width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(10,16,48,.72);font-size:19px}
+#team{display:flex;gap:5px;pointer-events:auto}
+.tm{position:relative;width:46px;height:46px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.3);background:radial-gradient(circle,color-mix(in srgb,var(--c) 50%,#0b1030),#0b1030);overflow:hidden}
+.tm img{width:100%;height:100%}.tm.act{border-color:#ffd23a;box-shadow:0 0 0 2px #ffd23a,0 0 14px #ffd23a}
+.tm i{position:absolute;left:4px;right:4px;bottom:3px;height:4px;border-radius:9px;background:#3cff8a;max-width:calc(100% - 8px)}
+#joy{position:fixed;z-index:9;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(10,16,48,.25);display:none;pointer-events:none}
+#joy.on{display:block}#knob{position:absolute;left:30px;top:30px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.7);box-shadow:0 4px 12px rgba(0,0,0,.4)}
+#help{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;padding:7px 14px;border-radius:99px;background:rgba(10,16,48,.6);font:700 11px 'Chakra Petch',sans-serif;letter-spacing:.08em;color:#cfe0ff;pointer-events:none;white-space:nowrap}
+/* talk */
+#talk{align-items:flex-end;justify-content:center;padding:0 10px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(0deg,rgba(0,0,0,.35),transparent 50%)}
+.tk{position:relative;width:min(640px,100%);display:flex;gap:12px;align-items:flex-start;padding:14px 16px 16px;border-radius:18px;background:linear-gradient(135deg,rgba(18,28,78,.96),rgba(40,22,86,.96));border:2px solid rgba(160,200,255,.5);box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.tk img{width:62px;height:62px;border-radius:14px;object-fit:cover;background:#1a2460;border:2px solid #7fd0ff;flex:none}
+.tk b{display:block;font:700 12px 'Chakra Petch',sans-serif;letter-spacing:.14em;color:#7fd0ff;margin-bottom:3px}
+.tk p{margin:0;font-size:15.5px;line-height:1.45}.tk .nx{position:absolute;right:14px;bottom:8px;font-size:12px;color:#ffd23a;animation:pl .6s infinite alternate}
+/* battle */
+#battle{flex-direction:column;justify-content:space-between;pointer-events:none}
+#battle>*{pointer-events:auto}
+#bFlash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}#bFlash.go{animation:fl .5s}@keyframes fl{0%{opacity:.9}100%{opacity:0}}
+.plates{display:flex;justify-content:space-between;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 10px 0}
+.pl{display:flex;gap:8px;align-items:center;width:min(48%,330px);padding:7px 10px 8px 7px;border-radius:16px;background:rgba(10,16,48,.82);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(6px)}
+.pl.e{flex-direction:row-reverse;text-align:right}
+.pl img{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.08);flex:none}
+.pl .in{flex:1;min-width:0}.pl b{display:block;font:400 14px 'Russo One',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl small{display:block;font:700 9.5px 'Chakra Petch',sans-serif;letter-spacing:.1em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hp{height:9px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:4px}.hp u{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#3cff8a,#a6ff3a);transition:width .5s}
+.pl.e .hp u{background:linear-gradient(90deg,#ff3a8a,#ff8a3a);margin-left:auto}
+.pl em{font-style:normal;font-size:10.5px;color:#aab6d8}
+.bot{padding:0 10px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:6px}
+#swap{display:flex;gap:5px;justify-content:center;flex-wrap:wrap}
+#swap button{position:relative;width:48px;height:56px;padding:0;border-radius:12px;border:2px solid rgba(255,255,255,.25);background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--c) 50%,#0b1030),#0b1030 75%)}
+#swap img{width:44px;height:44px}#swap span{position:absolute;left:0;right:0;bottom:1px;font:700 8.5px 'Chakra Petch',sans-serif;letter-spacing:.06em;color:var(--c)}
+#swap .act{border-color:#ffd23a;box-shadow:0 0 12px #ffd23a}#swap .ko{filter:grayscale(1) opacity(.4)}
+#bCard{width:min(640px,100%);max-height:58vh;overflow:auto;padding:14px;border-radius:18px;background:linear-gradient(160deg,rgba(14,22,64,.97),rgba(34,18,72,.97));border:2px solid rgba(160,200,255,.45);box-shadow:0 14px 40px rgba(0,0,0,.55)}
+.bmsg{font-size:15.5px;line-height:1.45}
+.qtop{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.qtr{padding:4px 9px;border-radius:99px;background:color-mix(in srgb,var(--c) 22%,transparent);border:1px solid var(--c);font:700 10.5px 'Chakra Petch',sans-serif;letter-spacing:.1em;color:var(--c)}
+.qn{font:700 11px 'Chakra Petch',sans-serif;color:#8d95ad}
+.qq{font-size:17px;font-weight:700;line-height:1.35;margin-bottom:10px}
+.qo{display:grid;gap:7px}
+.qo button{text-align:left;padding:10px 12px;border-radius:12px;border:1.5px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);font-size:15px;line-height:1.3}
+.qo button em{display:block;font:700 9.5px 'Chakra Petch',sans-serif;font-style:normal;letter-spacing:.14em;color:#7fd0ff;margin-bottom:2px}
+.qo button.ok{background:rgba(40,210,120,.28);border-color:#3ce08a}.qo button.no{background:rgba(255,60,100,.26);border-color:#ff3b5c}.qo button:disabled{cursor:default}
+.bsync{margin-top:8px;font-size:12.5px;color:#aab6d8;text-align:center}.bsync.on{color:#ffd23a;font-weight:700;animation:pl .5s infinite alternate}
+.why{margin-top:10px;padding:9px 11px;border-radius:12px;font-size:14.5px;line-height:1.4}.why.g{background:rgba(40,210,120,.16);border-left:3px solid #3ce08a}.why.b{background:rgba(255,200,60,.14);border-left:3px solid #ffd23a}
+.bond{display:flex;gap:10px;align-items:center;margin-bottom:10px}.bond img{width:70px;height:70px;border-radius:50%;background:rgba(255,120,200,.18);animation:bob 1.4s infinite}
+.bk{font:700 11px 'Chakra Petch',sans-serif;letter-spacing:.14em;color:#ff8ad0}.bm{font-size:14.5px;line-height:1.35}
+.clean{text-align:center;padding:6px}.ck{font:700 12px 'Chakra Petch',sans-serif;letter-spacing:.16em;color:var(--c)}.cn{font:400 24px 'Russo One',sans-serif;margin:6px 0;text-shadow:0 0 18px var(--c)}.clean p{font-size:14.5px;line-height:1.4;margin:6px 0}.cs{color:#aab6d8}
+.fnum{position:fixed;z-index:30;transform:translate(-50%,-50%);font:400 26px 'Russo One',sans-serif;text-shadow:0 3px 0 #12121e,0 0 12px rgba(0,0,0,.6);pointer-events:none;white-space:nowrap}
+/* lesson / starter / evo / journal */
+.mod{align-items:center;justify-content:center;padding:14px;background:rgba(6,10,30,.72);backdrop-filter:blur(4px);z-index:25}
+.ls{width:min(460px,100%);max-height:92vh;overflow:auto;text-align:center;padding:18px;border-radius:22px;background:linear-gradient(160deg,#16205a,#2a1650);border:2px solid var(--c);box-shadow:0 0 40px color-mix(in srgb,var(--c) 50%,transparent)}
+.lk{font:700 12px 'Chakra Petch',sans-serif;letter-spacing:.16em;color:#ffd23a}.ls img{width:130px;height:130px;margin:4px auto 0;display:block;background:radial-gradient(circle,color-mix(in srgb,var(--c) 40%,transparent),transparent 70%);border-radius:50%}
+.ln{font:400 26px 'Russo One',sans-serif}.lt{font:700 11px 'Chakra Petch',sans-serif;letter-spacing:.1em;color:var(--c);margin:2px 0 10px}
+.ls ul{text-align:left;margin:0;padding:10px 12px 10px 30px;border-radius:14px;background:rgba(255,255,255,.05);font-size:14.5px;line-height:1.45}.ls li{margin:3px 0}
+.ll{margin-top:8px;text-align:left;padding:10px 12px;border-radius:14px;background:rgba(255,210,58,.1);border-left:3px solid #ffd23a;font-size:14px;line-height:1.4}.ll b{display:block;font:700 11px 'Chakra Petch',sans-serif;letter-spacing:.1em;color:#ffd23a;margin-bottom:2px}
+.lp{margin-top:8px;font-size:13px;color:#aab6d8}
+.st{width:min(720px,100%);text-align:center}.st h3{margin:0 0 4px;font:400 26px 'Russo One',sans-serif}.st p{margin:0 0 12px;color:#cfe0ff;font-size:14.5px}
+#stList{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#stList button{padding:10px 6px 12px;border-radius:18px;border:2px solid color-mix(in srgb,var(--c) 70%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--c) 26%,#121a4a),#121a4a)}
+#stList button:hover{transform:translateY(-3px);box-shadow:0 0 22px var(--c)}
+#stList img{width:100%;max-width:120px;aspect-ratio:1}#stList b{display:block;font:400 16px 'Russo One',sans-serif}#stList span{display:block;font:700 10px 'Chakra Petch',sans-serif;letter-spacing:.1em;color:var(--c);margin:2px 0}#stList small{display:block;font-size:11.5px;color:#cfd8f2;line-height:1.3}
+@media (max-width:600px){#stList{grid-template-columns:repeat(2,1fr)}}
+.evi{width:min(420px,100%);text-align:center;padding:20px;border-radius:22px;background:radial-gradient(circle at 50% 30%,#3a2a8a,#140c3a);border:2px solid #ffd23a;box-shadow:0 0 60px rgba(255,210,58,.4)}
+.evk{font:700 13px 'Chakra Petch',sans-serif;letter-spacing:.2em;color:#ffd23a}.evs{position:relative;height:180px}
+.evs img{position:absolute;left:50%;top:0;width:180px;height:180px;margin-left:-90px}.evs .a{animation:evA 2.4s forwards}.evs .b{opacity:0;animation:evB 2.4s forwards}
+@keyframes evA{0%,30%{opacity:1;filter:none}60%{opacity:1;filter:brightness(6)}70%,100%{opacity:0}}@keyframes evB{0%,60%{opacity:0;transform:scale(.6);filter:brightness(6)}80%{opacity:1;transform:scale(1.1);filter:brightness(2)}100%{opacity:1;transform:scale(1);filter:none}}
+.evn{font:400 22px 'Russo One',sans-serif}.evn b{color:#ffd23a}.evi p{font-size:14px;color:#d8e0ff}
+.jw{width:min(760px,100%);max-height:92vh;display:flex;flex-direction:column;border-radius:22px;background:linear-gradient(160deg,#121a4a,#24124a);border:2px solid rgba(160,200,255,.4);overflow:hidden}
+.jh{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.1)}.jh b{font:400 20px 'Russo One',sans-serif}
+.jh button{width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);font-size:16px}
+#jBody{overflow:auto;padding:12px 14px 16px}
+.jm{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+.jt{padding:7px 8px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid color-mix(in srgb,var(--c) 50%,transparent)}.jt b{display:block;font:700 10.5px 'Chakra Petch',sans-serif;letter-spacing:.08em;color:var(--c)}
+.jt i{display:block;height:6px;border-radius:9px;background:rgba(255,255,255,.1);margin:4px 0 2px;overflow:hidden}.jt u{display:block;height:100%;background:var(--c)}.jt span{font-size:10.5px;color:#aab6d8}
+.jg{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.jc{padding:8px 4px;border-radius:14px;border:1.5px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04)}.jc img{width:72px;height:72px;filter:brightness(0) opacity(.35)}
+.jc.seen img{filter:grayscale(.6) opacity(.75)}.jc.own{border-color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent)}.jc.own img{filter:none}
+.jc b{display:block;font:400 13px 'Russo One',sans-serif}.jc span{font-size:10.5px;color:#aab6d8}
+.jg2{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}.jx{text-align:center;padding:6px 2px;border-radius:12px;background:rgba(255,40,150,.08);border:1px solid rgba(255,40,150,.3)}
+.jx img{width:54px;height:54px}.jx b{display:block;font-size:11px}.jx span{font-size:10px;color:#ff8ad0}.jx.done{background:rgba(60,255,140,.08);border-color:rgba(60,255,140,.4)}.jx.done span{color:#3cff8a}
+@media (max-width:600px){.jm,.jg{grid-template-columns:repeat(2,1fr)}.jg2{grid-template-columns:repeat(3,1fr)}}
+body.inb #hud,body.inb #help{display:none}
+#toast{position:fixed;left:50%;top:calc(110px + env(safe-area-inset-top));z-index:40;transform:translate(-50%,-10px);opacity:0;transition:.3s;padding:10px 16px;border-radius:14px;background:rgba(10,16,48,.92);border:1px solid #ffd23a;font-size:14px;pointer-events:none;max-width:90vw;text-align:center}#toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="load"><b>LOADING CYBER ISLAND…</b></div>
+<div id="hud">
+  <div class="hr"><div id="zone">🏝️ CORE PLAZA</div><div id="keys"></div><div class="mst">🎓 <span id="mast">0%</span></div><button class="hb" id="bJ" title="Beast Journal (J)">📖</button><button class="hb" id="bSnd" title="Sound">🔊</button></div>
+  <div class="hr" id="team"></div>
+</div>
+<div id="joy"><div id="knob"></div></div>
+<div id="help">DRAG ANYWHERE / WASD TO MOVE · WALK INTO A BEAST</div>
+<div id="toast"></div>
+
+<div class="ov on" id="title">
+  <span class="pick">⭐ CREATOR'S PICK · ALL 4 WORLDS</span>
+  <h1>BYTEBEASTS</h1><h2>CYBER ISLAND ADVENTURE</h2>
+  <div id="ttImgs"></div>
+  <p>Glitch monsters invaded Cyber Island! Befriend 8 smart beasts, learn <b>Cybersecurity, Machine Learning, Generative AI and AI Security</b> together, and save the island.</p>
+  <button class="bgo" id="btStart">▶ START ADVENTURE</button>
+  <button id="btReset">Start over</button>
+</div>
+<div class="ov" id="talk"><div class="tk"><img id="tkP" alt=""><div><b id="tkN">ARIA</b><p id="tkT"></p></div><span class="nx">TAP ▶</span></div></div>
+<div class="ov" id="battle">
+  <div id="bFlash"></div>
+  <div class="plates">
+    <div class="pl"><img id="allyP" alt=""><div class="in"><b id="allyN"></b><small id="allyT"></small><div class="hp"><u id="allyB"></u></div><em id="allyH"></em></div></div>
+    <div class="pl e"><img id="enemyP" alt=""><div class="in"><b id="enemyN"></b><small id="enemyT"></small><div class="hp"><u id="enemyB"></u></div><em id="enemyH"></em></div></div>
+  </div>
+  <div class="bot"><div id="swap"></div><div id="bCard"></div></div>
+</div>
+<div class="ov mod" id="lesson"></div>
+<div class="ov mod" id="starter"><div class="st"><h3>CHOOSE YOUR FIRST BEAST</h3><p>Each one comes from a different world. You can befriend the others later!</p><div id="stList"></div></div></div>
+<div class="ov mod" id="evo"></div>
+<div class="ov mod" id="journal"><div class="jw"><div class="jh"><b>📖 BEAST JOURNAL</b><button id="jX">✕</button></div><div id="jBody"></div></div></div>
+
+<script src="../quiz.js"></script>
+<script src="bytebeasts.js"></script>
+</body>
+</html>

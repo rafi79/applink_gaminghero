@@ -1,0 +1,60 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Bias Breaker · GamingHero</title>
+<link rel="stylesheet" href="arcade.css"></head><body>
+<script src="bgmap.js"></script><script src="../briefs.js"></script><script src="arcade.js"></script><script src="minikit.js"></script>
+<script>
+(function(){
+const A=AR,M=MK,S=M.S,{rnd,ri,pick,clamp}=A;
+/* BRICK BREAKER: smash a wall of bad ideas. Broken bricks drop capsules: catch the good ones, dodge the bad ones. */
+const STAGES=[
+ {id:'t2c7',tr:'t2',name:'Fair Judge',ic:'⚖️',head:'BREAK THE BIAS WALL',intro:'This AI judge learned from unfair data, so it makes unfair choices. Smash every brick of bias! Broken bricks drop capsules: catch the fair ones, dodge the unfair ones.',goal:'Break the whole bias wall',tip:'Hit the ball with the edge of your paddle to aim it sideways.',big:'⚖️',
+  learn:['If training data leaves out a group, the AI works worse for that group.','Biased data makes unfair AI: in jobs, loans, faces and voices.','Fix it with balanced data, testing on every group and diverse teams.'],
+  bricks:[['🙅','"Only hire men"','Old biased data taught an unfair rule.'],['🏙️','City data only','Ignoring villages makes AI unfair to them.'],['🎨','One skin tone only','Face AI fails on faces it never saw.'],['🗣️','Only one accent','Voice AI struggles with other accents.'],['👵','No older people','Missing groups get worse results.'],['💸','Rich users only','One group\'s data gives unfair results.']],
+  ok:[['⚖️','Balanced data','Every group fairly represented.'],['🌏','Diverse examples','Diversity makes AI fairer.'],['🔍','Bias test','Test AI on every group before launch.'],['🧑‍🤝‍🧑','Diverse team','Different people spot different problems.']],
+  no:[['📉','"Ignore small groups"','Leaving groups out IS bias.'],['🙈','"Bias? Not my job"','Fairness is everyone\'s job.']]},
+ {id:'t4c5',tr:'t4',name:'Sticker Attack',ic:'🌀',head:'SAVE THE STOP SIGN',intro:'Attackers stuck tricky stickers on a STOP sign, so a self-driving car\'s AI reads it as "60 km/h"! Smash every sticker. Catch the good defence capsules, dodge the bad ones.',goal:'Break every adversarial sticker',tip:'Keep your paddle under the ball. Catch 🧪 capsules for bonus points.',big:'🛑',
+  learn:['Adversarial stickers and noise can fool AI vision.','Tiny changes people barely notice can change what AI "sees".','Defend with tricky training examples, extra sensors and human checks.'],
+  bricks:[['🌀','Swirl sticker','Tiny patterns can fool AI vision.'],['🟨','Yellow patch','A patch can make AI see the wrong thing.'],['👓','Trick glasses','Special glasses can fool face recognition.'],['📺','Pixel noise','Invisible noise can change the AI\'s answer.'],['🔢','Fake "60" mark','Attackers make AI misread signs.'],['🐢','Turtle = "rifle"','A 3D-printed turtle once fooled AI into seeing a rifle!']],
+  ok:[['🧪','Tricky training','Training on tricky examples makes AI tougher.'],['📡','Second sensor','Radar + camera is harder to fool.'],['🧑‍✈️','Human check','A human can catch AI mistakes.'],['🔄','Many angles','Checking from many angles beats tricks.']],
+  no:[['😴','"AI is never wrong"','Blind trust is dangerous.'],['🚫','"No testing needed"','Always test AI against attacks.']]}];
+let st,OK,NO,bricks=[],caps=[],ball,pad,T=0,launched=false,trail=[],tx=0,total=0;
+function build(){const W=A.W,H=A.H,cols=W<600?3:5,rows=W<600?5:4,bw=Math.min(190,(W-30)/cols),bh=Math.min(64,(H*.42)/rows),ox=(W-bw*cols)/2,oy=100;bricks=[];
+ for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const it=st.bricks[(r*cols+c)%st.bricks.length];bricks.push({x:ox+c*bw+3,y:oy+r*bh+3,w:bw-6,h:bh-6,hp:r===0?2:1,it:{e:it[0],l:it[1],why:it[2]},t:0});}
+ total=bricks.length;}
+function reset(){pad.x=A.W/2;tx=pad.x;ball={x:pad.x,y:pad.y-16,vx:0,vy:0,r:10};launched=false;}
+function start(s,endless){st=s;OK=M.items(s.ok,true);NO=M.items(s.no,false);caps=[];T=0;pad={x:A.W/2,y:A.H-70,w:Math.min(150,A.W*.3)};build();reset();
+ M.reset(s,endless,{goal:total,time:0,hearts:3});A.toastTip('Move the paddle. <b>Tap</b> to launch the ball!',3000);}
+function launch(){if(launched||!st)return;launched=true;const sp=380*M.speed()*S.diff;ball.vx=rnd(-.5,.5)*sp;ball.vy=-sp;A.sfx('shoot');}
+A.onDown=x=>{tx=x;};A.onMove=x=>{tx=x;};A.onTap=()=>launch();A.onKey=k=>{if(k===' '||k==='arrowup'||k==='w')launch();};
+function update(dt){if(!M.tick(dt))return;T+=dt;const W=A.W,H=A.H,k=A.keys;pad.y=H-70;
+ if(k.arrowleft||k.a)tx=pad.x-900*dt;if(k.arrowright||k.d)tx=pad.x+900*dt;pad.x+=(clamp(tx,pad.w/2,W-pad.w/2)-pad.x)*Math.min(1,dt*16);
+ if(!launched){ball.x=pad.x;ball.y=pad.y-16;if(T>2.5&&T%1<dt)A.ftext(pad.x,pad.y-50,'TAP TO LAUNCH','#fff',16);}
+ else{const steps=3;for(let i=0;i<steps;i++){ball.x+=ball.vx*dt/steps;ball.y+=ball.vy*dt/steps;
+  if(ball.x<ball.r){ball.x=ball.r;ball.vx=Math.abs(ball.vx);}if(ball.x>W-ball.r){ball.x=W-ball.r;ball.vx=-Math.abs(ball.vx);}if(ball.y<90+ball.r){ball.y=90+ball.r;ball.vy=Math.abs(ball.vy);}
+  if(ball.vy>0&&ball.y+ball.r>pad.y-8&&ball.y<pad.y+10&&Math.abs(ball.x-pad.x)<pad.w/2+ball.r){const off=(ball.x-pad.x)/(pad.w/2),sp=Math.min(620,Math.hypot(ball.vx,ball.vy)*1.01);
+   ball.vx=off*sp*.8;ball.vy=-Math.sqrt(Math.max(1,sp*sp-ball.vx*ball.vx));A.sfx('jump');}
+  for(const b of bricks){if(b.hp<=0)continue;if(ball.x+ball.r>b.x&&ball.x-ball.r<b.x+b.w&&ball.y+ball.r>b.y&&ball.y-ball.r<b.y+b.h){
+   const ox=Math.min(ball.x+ball.r-b.x,b.x+b.w-(ball.x-ball.r)),oy=Math.min(ball.y+ball.r-b.y,b.y+b.h-(ball.y-ball.r));if(ox<oy)ball.vx*=-1;else ball.vy*=-1;
+   b.hp--;b.t=.15;if(b.hp<=0){const cx=b.x+b.w/2,cy=b.y+b.h/2;A.shake(4);M.good(cx,cy,b.it,100);if(Math.random()<.45){const good=Math.random()<.65;caps.push(Object.assign({x:cx,y:cy,vy:rnd(120,170)*M.speed()},pick(good?OK:NO)));}}else A.sfx('hit');break;}}}
+  if(ball.y>H+20){M.bad(ball.x,H-40,'Ball lost! Keep your paddle under the ball.');if(!S.over)reset();}}
+ for(const b of bricks)b.t=Math.max(0,b.t-dt);
+ for(let i=caps.length-1;i>=0;i--){const c=caps[i];c.y+=c.vy*dt;if(c.y>pad.y-20&&c.y<pad.y+20&&Math.abs(c.x-pad.x)<pad.w/2+20){caps.splice(i,1);
+  if(c.good){S.score+=150;A.sfx('power');A.ftext(c.x,c.y-30,'+150 '+c.l,'#7dffb2',16);A.toastTip('✅ <b>'+c.l+'</b>: '+c.why,2600);M.ui();}else M.bad(c.x,c.y,c.why,c.l);continue;}
+  if(c.y>H+60)caps.splice(i,1);}
+ if(S.endless&&bricks.every(b=>b.hp<=0)){build();reset();A.banner('NEW WALL!');}
+ trail.push([ball.x,ball.y]);if(trail.length>10)trail.shift();}
+function draw(g){if(!st){M.veil(g,.4);return;}const W=A.W,H=A.H,acc=M.TC[st?st.tr:'t2'];M.veil(g,.45);
+ if(st){g.save();g.globalAlpha=.08;g.font=`${Math.min(W,H)*.6}px serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(st.big,W/2,H*.45);g.restore();}
+ for(const b of bricks){if(b.hp<=0)continue;g.save();if(b.t>0)g.translate(rnd(-2,2),rnd(-2,2));
+  const gr=g.createLinearGradient(0,b.y,0,b.y+b.h);gr.addColorStop(0,b.hp>1?'#5b6584':A.shade(acc,20));gr.addColorStop(1,b.hp>1?'#2b3350':A.shade(acc,-60));if(!M.slab(g,b.x,b.y,b.w,b.h,b.hp>1?'#3b4564':A.shade(acc,-70),{metal:b.hp>1?.6:.2,glow:.08})){g.fillStyle=gr;g.beginPath();g.roundRect(b.x,b.y,b.w,b.h,8);g.fill();
+  g.strokeStyle=b.hp>1?'#cfd6ee':'rgba(255,255,255,.5)';g.lineWidth=b.hp>1?2.5:1.5;g.stroke();}
+  const fs=Math.min(26,b.h*.5);g.font=fs+'px serif';g.textAlign='left';g.textBaseline='middle';g.fillText(b.it.e,b.x+8,b.y+b.h/2);
+  g.font=`700 ${Math.min(15,b.h*.28)}px Rajdhani,sans-serif`;g.fillStyle='#fff';g.shadowColor='rgba(0,0,0,.7)';g.shadowBlur=4;let t=b.it.l;while(g.measureText(t).width>b.w-fs-20&&t.length>4)t=t.slice(0,-2);g.fillText(t===b.it.l?t:t+'…',b.x+fs+14,b.y+b.h/2);g.restore();}
+ for(const c of caps)M.drawItem(g,c.x,c.y,c,.85);
+ g.globalAlpha=.35;for(let i=0;i<trail.length;i++){g.fillStyle='#fff';g.beginPath();g.arc(trail[i][0],trail[i][1],ball.r*i/trail.length,0,7);g.fill();}g.globalAlpha=1;
+ g.save();g.shadowColor='#fff';g.shadowBlur=16;g.fillStyle='#fff';g.beginPath();g.arc(ball.x,ball.y,ball.r,0,7);g.fill();g.restore();
+ g.save();g.shadowColor=acc;g.shadowBlur=20;const pg=g.createLinearGradient(0,pad.y-8,0,pad.y+10);pg.addColorStop(0,'#fff');pg.addColorStop(1,acc);g.fillStyle=pg;g.beginPath();g.roundRect(pad.x-pad.w/2,pad.y-8,pad.w,16,8);g.fill();g.restore();
+ M.hero(pad.x,pad.y+48,.7,T,{});}
+M.run({id:'bb',title:'BIAS<br>BREAKER',tag:'Smash the wall. Catch the good capsules.',music:'drive',stages:STAGES,
+ how:'<b>Drag</b> or move the mouse (or ◀ ▶ keys) to move the paddle. <b>Tap</b> (or Space) to launch the ball. Break every brick. Catch <b>good</b> capsules, dodge <b>bad</b> ones. Dropping the ball costs a ❤️.',start,update,draw});
+})();
+</script></body></html>

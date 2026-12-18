@@ -1,0 +1,165 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Prompt Rush · GamingHero</title>
+<link rel="stylesheet" href="arcade.css">
+<style>
+.prompt{position:fixed;left:50%;top:62px;transform:translateX(-50%);z-index:5;max-width:94vw;padding:10px 16px;text-align:center;font-size:clamp(17px,4.5vw,22px);background:rgba(6,10,26,.9);border:1px solid var(--acc);display:none;
+ clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+.prompt b{display:block;font-family:Orbitron;font-size:11px;letter-spacing:2px;color:var(--gold)}
+.prompt.on{display:block;animation:bi .3s}
+.pw{position:fixed;right:12px;top:62px;z-index:5;display:flex;flex-direction:column;gap:4px}
+.pw div{font-family:Orbitron;font-size:12px;padding:4px 8px;background:rgba(6,10,26,.8);border:1px solid var(--line)}
+#bg .sh{background:linear-gradient(180deg,rgba(90,0,140,.45),rgba(255,40,160,.18) 38%,rgba(3,5,14,.75))!important}
+.glitch{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;background:repeating-linear-gradient(0deg,rgba(255,0,80,.15) 0 2px,transparent 2px 6px);mix-blend-mode:screen}
+.glitch.on{opacity:1;animation:gl .12s infinite}@keyframes gl{50%{transform:translateX(6px);filter:hue-rotate(90deg)}}
+</style></head><body>
+<div class="prompt" id="prompt"></div><div class="pw" id="pw"></div><div class="glitch" id="glitch"></div>
+<script src="bgmap.js"></script><script src="../briefs.js"></script><script src="arcade.js"></script>
+<script>
+(function(){
+const A=AR,{rnd,ri,pick,clamp}=A;
+const STAGES=[
+ {name:'Next Word',ic:'💬',head:'HOW CHATBOTS WORK',good:true,intro:'A chatbot writes one word at a time by guessing the most likely next word. Run through the gate with the best next word!',goal:'Run 600 m and pass the word gates',tip:'Read the prompt at the top early, then move into the right lane before the gate arrives.',
+  len:600,obs:['low'],speed:15,gates:[['The cat sat on the ___',['mat','banana','seven']],['Good morning, how ___',['are you','purple','table']],['Once upon a ___',['time','fridge','seven']]],
+  learn:['Chatbots predict the next word (token) from patterns in text.','They pick the LIKELY word, not a checked fact.']},
+ {name:'Prompt Chef',ic:'🍳',intro:'Bias Bars hang across the road. SLIDE under them (swipe down). Gates ask which prompt piece makes answers better.',goal:'Run 750 m',tip:'Swipe DOWN to slide under high bars, swipe UP to jump over low walls.',
+  len:750,obs:['low','high'],speed:16,gates:[['Best prompt: "Explain volcanoes ___"',['for a 10-year-old','pls','now!!!']],['Add this to get a short answer:',['"in 3 bullet points"','"whatever"','"make it good"']],['A clear prompt has a task and ___',['context','emojis','caps lock']]],
+  learn:['Good prompts have a task, context and a format.','Specific prompts get specific answers.']},
+ {name:'Truth Detective',ic:'🕵️',intro:'Fake Facts look like shiny tokens but glitch red. Grabbing one makes the AI hallucinate! Collect only the real gold tokens.',goal:'Run 850 m and avoid fake facts',tip:'Real tokens are smooth gold. Fake ones flicker red. If it glitches, skip it!',
+  len:850,obs:['low','high'],fake:true,speed:17,gates:[['An AI gives a quote with no source. You should:',['check it','trust it','share it']],['Confident AI answer = ___',['maybe wrong','always true','checked']],['AI invented a book title. That is a:',['hallucination','citation','fact']]],
+  learn:['AI can confidently make up facts, quotes and sources.','Confidence is not proof. Check important facts.']},
+ {name:'Noise to Picture',ic:'🌫️',intro:'Static noise covers the road, just like an AI image before it is drawn. Collect ✨ Denoise orbs to clear your view!',goal:'Run 950 m through the noise',tip:'Grab the ✨ orbs whenever you can. Each one clears some noise.',
+  len:950,obs:['low','high','block'],fog:true,speed:17.5,gates:[['Image AI starts from:',['random noise','a photo','a sketch']],['The text that guides an AI image is the:',['prompt','filter','pixel']],['AI images often get ___ wrong',['hands & text','colours','sky']]],
+  learn:['Image AI (diffusion) starts with noise and removes it step by step.','The prompt guides what picture appears.']},
+ {name:'Studio Remix',ic:'🎭',intro:'Deepfake Clones copy your moves! They slide into YOUR lane. Switch lanes at the last moment to shake them off.',goal:'Run 1,050 m',tip:'Clones follow your lane. Wait until they are close, then switch fast.',
+  len:1050,obs:['low','high','block','clone'],speed:18,gates:[['Using a friend\'s voice in AI audio needs:',['their permission','nothing','a filter']],['A fake video of a real person is a:',['deepfake','meme','remix']],['Realistic AI content should be:',['labelled','hidden','sold']]],
+  learn:['AI can clone voices and faces. Always get permission.','Label realistic AI content honestly.']},
+ {name:'Sidekick Quest',ic:'🤖',head:'NEW POWER: AI SIDEKICK',good:true,intro:'Grab the 🤖 Sidekick power-up! It collects tokens for you and warns you about danger, just like AI helping you study.',goal:'Run 1,150 m',tip:'The sidekick helps, but YOU still steer. That is how to use AI for study.',
+  len:1150,obs:['low','high','block','clone'],side:true,speed:19,gates:[['Best way to use AI for homework:',['explain, then I write','copy the answer','skip it']],['AI wrote a summary. Next step:',['check it','send it','delete it']],['Never paste this into a chatbot:',['your password','a poem','a recipe']]],
+  learn:['Use AI to explain and quiz you, not to do your work.','AI drafts, you check and decide.']},
+ {name:'Real or Fake?',ic:'🔎',intro:'Fake facts AND clones AND noise! Gates test if you can spot AI-made content.',goal:'Run 1,300 m',tip:'Stay in the middle lane when you can. It gives you two escape routes.',
+  len:1300,obs:['low','high','block','clone'],fake:true,speed:20,gates:[['Sign of an AI image:',['6 fingers','blue sky','a smile']],['Viral post, no source. You:',['check first','share fast','believe it']],['Deepfake video sign:',['lips out of sync','good lighting','HD']]],
+  learn:['Check the source before you believe or share.','AI content often has odd hands, garbled text and bad lip-sync.']},
+ {name:'Bot Builder',ic:'🛠️',head:'FINAL RUN',good:true,intro:'Build your own AI helper by picking the right rules at every gate. Everything you have learned comes together. Max speed!',goal:'Run 1,500 m',tip:'Use power-ups wisely. The Guardrail shield saves you from one crash.',
+  len:1500,obs:['low','high','block','clone'],fake:true,fog:true,speed:21,gates:[['Your bot should say it is:',['an AI','a human','a teacher']],['User asks bot to cheat. Bot should:',['refuse kindly','help','ignore']],['Bot is unsure. It should:',['say so','guess','make it up']],['Bot gets private info. It should:',['not store it','save it','share it']]],
+  learn:['A good bot has a clear job, tone and safety rules.','It admits uncertainty and protects privacy.']}];
+const SHOP=[{id:'mag',n:'Bigger Context Window',ic:'🧲',d:'Magnet lasts +2 s per level',cost:[80,160,300,500]},{id:'shield',n:'Starting Guardrail',ic:'🛡️',d:'Start every run with a shield',cost:[400]},
+ {id:'hearts',n:'Extra Life',ic:'❤️',d:'+1 heart per level',cost:[300,700]},{id:'mult',n:'Higher Temperature',ic:'🔥',d:'+10% score per level',cost:[120,250,450,700]}];
+const FACTS=['Chatbots predict one token at a time.','A clear prompt gets a clear answer.','AI can hallucinate facts that sound real.','Always label realistic AI images and voices.','Never put passwords or private info into a chatbot.'];
+/* state */
+let P,objs,dist,speed,stI,endless,st,spawnZ,gateQ,gateI,hearts,maxH,coins,score,pw,fogA,over,tt,nextGateAt,words,streak;
+const ZF=60;
+function proj(lane,z,yUnits){const H=A.H,W=A.W,hor=H*.4,gy=H*.86,p=1/(1+Math.max(-.9,z)*.16),lw=Math.min(W*.3,240);return {x:W/2+lane*lw*p,y:hor+(gy-hor)*p-(yUnits||0)*lw*p,p,lw};}
+function start(si,mode){stI=si;endless=mode==='endless';st=endless?{len:Infinity,obs:['low','high','block','clone'],fake:true,fog:false,speed:16,side:true,gates:STAGES.flatMap(s=>s.gates)}:STAGES[si];
+ P={lane:0,x:0,y:0,vy:0,slide:0,inv:0,t:0};objs=[];dist=0;speed=st.speed;spawnZ=20;gateQ=null;gateI=0;maxH=3+A.up('hearts');hearts=maxH;coins=0;score=0;over=false;tt=0;streak=0;words=0;
+ pw={mag:0,shield:A.up('shield')?1:0,x2:0,fly:0,side:0};fogA=st.fog?.7:0;nextGateAt=150;
+ A.hud(`<div class="pill" id="hD"></div><div class="pill" id="hH"></div><div class="pill">🪙 <b id="hC">0</b></div><div class="pill">SCORE <b id="hS">0</b></div>`);
+ A.$('prompt').classList.remove('on');A.banner(endless?'ENDLESS RUN':'STAGE '+(si+1),endless?'HOW FAR CAN YOU GO?':st.name.toUpperCase());ui();}
+function ui(){A.$('hD').innerHTML=endless?`🏃 <b>${Math.floor(dist)} m</b>`:`🏃 <b>${Math.floor(dist)}</b>/${st.len} m`;A.$('hH').textContent='❤️'.repeat(hearts)+'🖤'.repeat(Math.max(0,maxH-hearts));A.$('hC').textContent=coins;A.$('hS').textContent=Math.floor(score);
+ A.$('pw').innerHTML=[pw.shield?'<div>🛡️ GUARDRAIL</div>':'',pw.mag>0?`<div>🧲 ${Math.ceil(pw.mag)}s</div>`:'',pw.x2>0?`<div>🔥 x2 ${Math.ceil(pw.x2)}s</div>`:'',pw.fly>0?`<div>🚀 ${Math.ceil(pw.fly)}s</div>`:'',pw.side>0?`<div>🤖 ${Math.ceil(pw.side)}s</div>`:''].join('');}
+/* spawning rows */
+function spawnRow(z){const lanes=[-1,0,1];const types=st.obs;const free=pick(lanes);const r=Math.random();
+ if(gateQ&&gateQ.z==null){const opts=A.pick([0])===0?shuffle(gateQ.o.map((w,i)=>({w,ok:i===0}))):[];gateQ.z=z;gateQ.opts=opts;lanes.forEach((l,i)=>objs.push({t:'gate',lane:l,z,w:opts[i].w,ok:opts[i].ok,g:gateQ}));return 14;}
+ if(r<.18){// coin line
+  const l=pick(lanes);for(let i=0;i<6;i++)objs.push({t:Math.random()<(st.fake?.15:0)?'fake':'coin',lane:l,z:z+i*1.6,y:0});return 11;}
+ if(r<.27&&dist>40){objs.push({t:'pow',lane:pick(lanes),z,k:pick(['mag','shield','x2','fly'].concat(st.side?['side','side']:[]).concat(st.fog?['clear','clear']:[]))});}
+ const dens=Math.min(.72,.42+dist/3000+(endless?dist/4000:0));for(const l of lanes){if(l===free)continue;if(Math.random()<dens){const ty=pick(types);if(ty==='clone')objs.push({t:'clone',lane:l,z:z+2,tl:l,lx:l});else objs.push({t:ty,lane:l,z});}}
+ // coins over free lane
+ if(Math.random()<.6){const jumpArc=Math.random()<.3;for(let i=0;i<4;i++)objs.push({t:Math.random()<(st.fake?.2:0)?'fake':'coin',lane:free,z:z-2+i*1.4,y:jumpArc?Math.sin(i/3*Math.PI)*1.2:0});}
+ const gap=Math.max(10,19-dist/120);return rnd(gap,gap+5);}
+const shuffle=a=>a.sort(()=>Math.random()-.5);
+function hurt(why){if(P.inv>0||pw.fly>0)return;if(pw.shield){pw.shield=0;P.inv=1;A.sfx('upgrade');A.ftext(A.W/2,A.H*.6,'GUARDRAIL SAVED YOU!','#2ec8ff',20);A.ring(A.W/2,A.H*.75,'#2ec8ff',140);return;}
+ hearts--;P.inv=1.6;A.sfx('hurt');A.shake(16);A.hitstop(90);streak=0;if(why)A.toastTip(why,2600);ui();if(hearts<=0)finish(false);}
+function finish(win){if(over)return;over=true;A.$('prompt').classList.remove('on');A.track('pr_dist',Math.floor(dist));
+ const sc=Math.floor(score+(win?500:0)),c=Math.round(coins*.6+(win?50+stI*10:dist/40));
+ setTimeout(()=>A.end({win,score:sc,coins:c,stars:win?(hearts>=maxH?3:hearts>=2?2:1):0,title:'CRASHED!',why:'The road got the better of you. Swipe earlier and use Guardrail power-ups!',stats:[['Distance',Math.floor(dist)+' m'],['Tokens',coins],['Right words',words]]}),win?300:700);}
+function act(d){if(over||A.paused)return;if(d==='left'&&P.lane>-1){P.lane--;A.sfx('whoosh');}else if(d==='right'&&P.lane<1){P.lane++;A.sfx('whoosh');}
+ else if(d==='up'&&P.y<=0.01&&pw.fly<=0){P.vy=9.5;P.slide=0;A.sfx('jump');}else if(d==='down'){if(P.y>0.01)P.vy=-14;P.slide=.65;A.sfx('slide');}}
+A.onSwipe=act;A.onKey=k=>{const m={arrowleft:'left',a:'left',arrowright:'right',d:'right',arrowup:'up',w:'up',' ':'up',arrowdown:'down',s:'down'};if(m[k])act(m[k]);};
+function update(dt){if(over||!P)return;tt+=dt;P.t+=dt;
+ speed=Math.min(st.speed+12,speed+dt*(endless?.12:.08));const v=speed;dist+=v*dt*.5;score+=v*dt*.5*(pw.x2>0?2:1)*(1+.1*A.up('mult'));
+ A.bgSpeed=v*.05;
+ P.x+=(P.lane-P.x)*Math.min(1,dt*14);
+ if(pw.fly>0){P.y+=(3-P.y)*dt*4;P.vy=0;}else{P.vy-=26*dt;P.y=Math.max(0,P.y+P.vy*dt);if(P.y===0)P.vy=0;}
+ if(P.slide>0)P.slide-=dt;if(P.inv>0)P.inv-=dt;
+ for(const k of ['mag','x2','fly','side'])if(pw[k]>0){pw[k]-=dt;if(pw[k]<=0)ui();}
+ // gates scheduling
+ if(!gateQ&&dist>=nextGateAt&&st.gates.length){const q=endless?pick(st.gates):st.gates[gateI%st.gates.length];gateI++;gateQ={q:q[0],o:q[1]};A.$('prompt').innerHTML=`<b>PROMPT · RUN THROUGH THE BEST ANSWER</b>${A.esc(q[0])}`;A.$('prompt').classList.add('on');A.sfx('power');
+  nextGateAt=dist+(endless?220:Math.max(140,(st.len-60)/(st.gates.length+.5)));}
+ // spawn
+ spawnZ-=v*dt;let far=ZF;while(spawnZ<far){spawnZ+=spawnRow(spawnZ+0);}
+ // move objects
+ const magR=pw.mag>0||pw.side>0;
+ for(const o of objs){o.z-=v*dt;
+  if(o.t==='clone'){if(o.z<26&&o.z>5){o.tl=P.lane;}o.lx+=(o.tl-o.lx)*Math.min(1,dt*2.2);o.lane=o.lx;}
+  if((o.t==='coin')&&magR&&o.z<14&&o.z>-.5){o.lane+=(P.x-o.lane)*Math.min(1,dt*8);o.y=(o.y||0)+(P.y-(o.y||0))*dt*6;}
+  if(pw.side>0&&o.t==='fake'&&o.z<10&&!o.zapped){o.zapped=true;A.ftext(A.W/2,A.H*.5,'🤖 FAKE FACT DETECTED!','#ff8a2b',15);}
+  if(o.done||o.z>1||o.z<-1.2)continue;
+  const same=o.t==='gate'?Math.round(P.x)===o.lane:Math.abs(o.lane-P.x)<.45;if(!same)continue;
+  if(o.t==='coin'){if(Math.abs((o.y||0)-P.y)<1.1){o.done=true;coins++;score+=10*(pw.x2>0?2:1);A.sfx('coin');}}
+  else if(o.t==='fake'){if(Math.abs((o.y||0)-P.y)<1.1&&!o.zapped){o.done=true;A.sfx('bad');A.$('glitch').classList.add('on');setTimeout(()=>A.$('glitch').classList.remove('on'),900);score=Math.max(0,score-150);A.ftext(A.W/2,A.H*.55,'HALLUCINATION! -150','#ff3b5c',20);A.toastTip('🧠 <b>That was a fake fact.</b> AI can make up shiny-looking facts. Check before you trust!',2800);}}
+  else if(o.t==='pow'){o.done=true;A.sfx('power');const k=o.k;
+   if(k==='mag')pw.mag=8+2*A.up('mag');else if(k==='shield')pw.shield=1;else if(k==='x2')pw.x2=8;else if(k==='fly'){pw.fly=6;P.inv=.3;}else if(k==='side')pw.side=10;else if(k==='clear'){fogA=Math.max(0,fogA-.3);}
+   A.banner({mag:'CONTEXT MAGNET',shield:'GUARDRAIL',x2:'TEMPERATURE x2',fly:'CREATIVE MODE',side:'AI SIDEKICK',clear:'DENOISED'}[k]);ui();}
+  else if(o.t==='gate'){if(o.g.used)continue;o.g.used=true;o.done=true;A.$('prompt').classList.remove('on');gateQ=null;
+   if(o.ok){words++;streak++;A.track('pr_word');score+=500*(1+streak*.2);coins+=10;A.sfx('level');A.banner('"'+o.w+'"','RIGHT WORD +'+Math.round(500*(1+streak*.2)));}
+   else{const good=o.g.o[0];A.sfx('bad');A.$('glitch').classList.add('on');setTimeout(()=>A.$('glitch').classList.remove('on'),900);streak=0;A.toastTip(`❌ Best answer was <b>"${A.esc(good)}"</b>.`,2600);A.ftext(A.W/2,A.H*.5,'WRONG WORD','#ff3b5c',22);}}
+  else{// obstacles
+   const t=o.t;let hit=false;if(t==='low')hit=P.y<.9;else if(t==='high')hit=!(P.slide>0)&&P.y<2.6;else hit=P.y<2.6;
+   if(pw.fly>0)hit=false;
+   if(hit){o.done=true;hurt({low:'🧱 <b>Jump</b> over Fake Fact walls (swipe up).',high:'⚠️ <b>Slide</b> under Bias Bars (swipe down).',block:'🚧 <b>Switch lanes</b> to avoid Copyright Walls.',clone:'🎭 Clones copy you. <b>Switch lanes late</b> to escape.'}[t]);}}}
+ objs=objs.filter(o=>o.z>-3&&!(o.done&&o.t!=='gate'&&o.t!=='low'&&o.t!=='high'&&o.t!=='block'&&o.t!=='clone'));
+ if(Math.floor(tt*4)!==Math.floor((tt-dt)*4))ui();
+ if(!endless&&dist>=st.len&&!gateQ)finish(true);}
+/* draw */
+const OBC={low:'#ff3b5c',high:'#ff8a2b',block:'#a04dff',clone:'#2ec8ff'};
+const OBL={low:'FAKE FACT',high:'BIAS BAR',block:'© WALL',clone:'CLONE'};
+function draw(g){if(!P)return;const W=A.W,H=A.H,hor=H*.4,gy=H*.86;
+ // road
+ const near=proj(0,-1),farP=proj(0,ZF);const lw=near.lw;
+ g.fillStyle='rgba(5,6,18,.55)';g.fillRect(0,hor,W,H-hor);
+ g.beginPath();const a=proj(-1.6,-1),b=proj(1.6,-1),c=proj(1.6,ZF),d=proj(-1.6,ZF);g.moveTo(a.x,H);g.lineTo(b.x,H);g.lineTo(c.x,c.y);g.lineTo(d.x,d.y);g.closePath();
+ const rg=g.createLinearGradient(0,hor,0,H);rg.addColorStop(0,'rgba(20,10,50,.3)');rg.addColorStop(1,'rgba(30,14,70,.92)');g.fillStyle=rg;g.fill();
+ // stripes
+ const off=(dist*2)%4;g.strokeStyle='rgba(255,140,40,.55)';g.lineWidth=2;
+ for(const L of [-1.5,1.5]){g.beginPath();const p1=proj(L,-1),p2=proj(L,ZF);g.moveTo(p1.x,H);g.lineTo(p2.x,p2.y);g.strokeStyle=A.skinColors()[0];g.lineWidth=3;g.shadowColor=g.strokeStyle;g.shadowBlur=12;g.stroke();g.shadowBlur=0;}
+ g.strokeStyle='rgba(255,255,255,.22)';g.lineWidth=2;for(const L of [-.5,.5])for(let z=-off;z<ZF;z+=4){const p1=proj(L,z),p2=proj(L,z+2);g.beginPath();g.moveTo(p1.x,p1.y);g.lineTo(p2.x,p2.y);g.stroke();}
+ for(let z=-off*2;z<ZF;z+=8){const p1=proj(-1.6,z),p2=proj(1.6,z);g.strokeStyle='rgba(120,90,255,'+(.25*p1.p)+')';g.beginPath();g.moveTo(p1.x,p1.y);g.lineTo(p2.x,p2.y);g.stroke();}
+ // objects far→near
+ const list=objs.filter(o=>o.z>-1.5&&o.z<ZF&&!(o.done&&(o.t==='coin'||o.t==='fake'||o.t==='pow'))).sort((x,y)=>y.z-x.z);
+ let playerDrawn=false;
+ for(const o of list){if(!playerDrawn&&o.z<0){drawPlayer(g);playerDrawn=true;}const pp=proj(o.lane,o.z,o.y||0),s=pp.p,w=pp.lw*.8*s;g.globalAlpha=Math.min(1,(ZF-o.z)/10);
+  if(o.t==='coin'||o.t==='fake'){const r=Math.max(3,w*.16),sx=Math.abs(Math.cos(tt*5+o.z));const fk=o.t==='fake';
+   g.fillStyle=fk?(Math.random()<.5?'#ff3b5c':'#ffd24a'):'#ffd24a';g.beginPath();g.ellipse(pp.x+(fk?rnd(-2,2):0),pp.y-r*1.4,r*Math.max(.25,sx),r,0,0,7);g.fill();g.strokeStyle=fk?'#ff3b5c':'#a87a00';g.lineWidth=Math.max(1,r*.18);g.stroke();
+   if(fk&&o.zapped){g.font=`${r*2}px serif`;g.textAlign='center';g.fillText('⚠️',pp.x,pp.y-r*3.2);}}
+  else if(o.t==='pow'){const r=Math.max(6,w*.28);const gr=g.createRadialGradient(pp.x,pp.y-r*1.5,1,pp.x,pp.y-r*1.5,r*1.4);gr.addColorStop(0,'#fff');gr.addColorStop(1,'rgba(46,200,255,0)');g.fillStyle=gr;g.beginPath();g.arc(pp.x,pp.y-r*1.5,r*1.4,0,7);g.fill();
+   g.font=`${r*1.3}px serif`;g.textAlign='center';g.textBaseline='middle';g.fillText({mag:'🧲',shield:'🛡️',x2:'🔥',fly:'🚀',side:'🤖',clear:'✨'}[o.k],pp.x,pp.y-r*1.5+Math.sin(tt*5)*3*s);}
+  else if(o.t==='gate'){if(o.g.used&&!o.done){}const h=pp.lw*1.4*s,gw=pp.lw*.92*s;g.strokeStyle=o.g.used?'rgba(255,255,255,.2)':['#2f8bff','#a04dff','#ff8a2b'][o.lane+1];g.lineWidth=Math.max(2,6*s);
+   g.beginPath();g.moveTo(pp.x-gw/2,pp.y);g.lineTo(pp.x-gw/2,pp.y-h);g.lineTo(pp.x+gw/2,pp.y-h);g.lineTo(pp.x+gw/2,pp.y);g.stroke();
+   if(!o.g.used){g.fillStyle='rgba(6,10,26,.9)';g.fillRect(pp.x-gw/2,pp.y-h-h*.32,gw,h*.32);g.fillStyle='#fff';g.font=`700 ${Math.max(9,Math.min(26,h*.16))}px Rajdhani,sans-serif`;g.textAlign='center';g.textBaseline='middle';
+    fitText(g,o.w,pp.x,pp.y-h-h*.16,gw*.92);}}
+  else{const col=OBC[o.t];let h,y0;if(o.t==='low'){h=w*.42;y0=pp.y-h;}else if(o.t==='high'){h=w*.3;y0=pp.y-pp.lw*1.1*s;}else{h=w*1.25;y0=pp.y-h;}
+   if(o.t==='high'){g.fillStyle='#444a66';g.fillRect(pp.x-w/2,y0,w*.07,pp.y-y0);g.fillRect(pp.x+w/2-w*.07,y0,w*.07,pp.y-y0);}
+   if(o.t==='clone'){g.globalAlpha*=.85;A.drawHero(pp.x,pp.y,s*pp.lw/95,tt,{run:true});g.fillStyle='rgba(46,200,255,.25)';g.fillRect(pp.x-w*.4,pp.y-w*1.1,w*.8,w*1.1);
+    if(Math.random()<.2){g.fillStyle='rgba(255,0,120,.4)';g.fillRect(pp.x-w*.4+rnd(-5,5),pp.y-w*rnd(.2,1),w*.8,3);}}
+   else{const gr=g.createLinearGradient(0,y0,0,y0+h);gr.addColorStop(0,A.shade(col,40));gr.addColorStop(1,A.shade(col,-50));g.fillStyle=gr;g.fillRect(pp.x-w/2,y0,w,h);g.strokeStyle='rgba(255,255,255,.6)';g.lineWidth=Math.max(1,2*s);g.strokeRect(pp.x-w/2,y0,w,h);
+    if(o.t==='low'&&Math.random()<.15){g.fillStyle='rgba(255,255,255,.5)';g.fillRect(pp.x-w/2,y0+h*rnd(0,1),w,2);}}
+   if(s>.18){g.fillStyle='#fff';g.font=`900 ${Math.max(8,w*.12)}px Orbitron,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(OBL[o.t],pp.x,o.t==='clone'?pp.y-w*1.25:y0+h/2);}}
+  g.globalAlpha=1;}
+ if(!playerDrawn)drawPlayer(g);
+ // fog
+ if(fogA>0){g.globalAlpha=fogA;for(let i=0;i<220;i++){g.fillStyle=Math.random()<.5?'#bbb':'#555';g.fillRect(Math.random()*W,hor+Math.random()*(H-hor)*.75,rnd(2,7),rnd(2,7));}
+  const fg=g.createLinearGradient(0,hor,0,H*.75);fg.addColorStop(0,'rgba(150,150,170,.9)');fg.addColorStop(1,'rgba(150,150,170,0)');g.fillStyle=fg;g.fillRect(0,hor,W,H*.75-hor);g.globalAlpha=1;}
+ // speed lines
+ if(speed>20){g.strokeStyle='rgba(255,255,255,.12)';g.lineWidth=2;for(let i=0;i<6;i++){const x=Math.random()*W,y=hor+Math.random()*(H-hor);g.beginPath();g.moveTo(x,y);g.lineTo(x+(x-W/2)*.15,y+(y-hor)*.15);g.stroke();}}}
+function fitText(g,t,x,y,mw){let s=parseFloat(g.font.match(/(\d+(\.\d+)?)px/)[1]);while(g.measureText(t).width>mw&&s>7){s-=1;g.font=g.font.replace(/\d+(\.\d+)?px/,s+'px');}g.fillText(t,x,y);}
+function drawPlayer(g){const pp=proj(P.x,0,P.y);if(P.inv>0&&Math.floor(P.t*16)%2)return;
+ if(pw.shield){g.strokeStyle='rgba(46,200,255,.7)';g.lineWidth=3;g.beginPath();g.arc(pp.x,pp.y-pp.lw*.32,pp.lw*.42,0,7);g.stroke();}
+ if(pw.fly>0){g.fillStyle='rgba(255,140,40,.7)';g.beginPath();g.moveTo(pp.x-8,pp.y+4);g.lineTo(pp.x,pp.y+24+Math.random()*14);g.lineTo(pp.x+8,pp.y+4);g.fill();}
+ const sh=proj(P.x,0,0);g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(sh.x,sh.y,pp.lw*.18,pp.lw*.05,0,0,7);g.fill();
+ A.drawHero(pp.x,pp.y,pp.lw/118,P.t,{run:P.y<=0.01&&!(P.slide>0),slide:P.slide>0});
+ if(pw.side>0){const x=pp.x+pp.lw*.4,y=pp.y-pp.lw*.75+Math.sin(P.t*4)*6;g.font=`${pp.lw*.2}px serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('🤖',x,y);}}
+A.init({id:'pr',title:'PROMPT<br>RUSH',tag:'Run the token highway. Dodge hallucinations and pick the right words.',track:'t3',acc:'#ff8a2b',music:'rush',stages:STAGES,shop:SHOP,facts:FACTS,
+ how:'<b>Swipe</b> left or right to change lanes. <b>Swipe up</b> to jump over walls, <b>swipe down</b> to slide under bars. Read the question, then run through the gate with the <b>best answer</b>. Collect gold tokens and power-ups on the way. Keyboard: arrows or WASD.',start});
+A.loop(update,draw);
+window.__pr={win:()=>finish(true),get P(){return P},get objs(){return objs},act,get dist(){return dist},set dist(v){dist=v},get over(){return over},get gateQ(){return gateQ}};
+})();
+</script></body></html>

@@ -1,0 +1,44 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Hero Catch · GamingHero</title>
+<link rel="stylesheet" href="arcade.css"></head><body>
+<script src="bgmap.js"></script><script src="../briefs.js"></script><script src="arcade.js"></script><script src="minikit.js"></script>
+<script>
+(function(){
+const A=AR,M=MK,S=M.S,{rnd,pick,clamp}=A;
+/* CATCHER: things fall from the sky. Catch the good ones, let the bad ones drop. */
+const STAGES=[
+ {id:'t1c1',tr:'t1',name:'Password Fortress',ic:'🔐',head:'BUILD YOUR VAULT',intro:'Passwords are raining from the sky. Catch the STRONG ones for your vault. Let the weak ones fall: a hacker would guess them in seconds!',goal:'Catch 15 strong passwords',tip:'Long beats clever. Four random words are stronger than a short word with symbols.',n:15,
+  learn:['Long passphrases (4+ random words) are the strongest and easiest to remember.','Never use names, birthdays, 123456 or "password".','Use a different password for every app, or a password manager.'],
+  ok:[['🔐','sunny-tiger-drums-42','Four random words: long and easy to remember.'],['🧱','correct horse battery','Long passphrases take hackers centuries to guess.'],['🎲','Mango!River7Kite','Long, mixed and not a real word.'],['🗝️','unique for each app','If one site leaks, your other accounts stay safe.'],['📒','password manager','A manager remembers strong passwords for you.'],['🌙','blue-moon-rice-plate','Random words beat short "clever" tricks.']],
+  no:[['🔢','123456','The most used password in the world. Cracked instantly.'],['🔤','password','Hackers try this one first.'],['🎂','rafi2008','Name + birth year is easy to guess from your profile.'],['⌨️','qwerty','Keyboard patterns are on every hacker list.'],['🐶','my pet\'s name','Pet names are often posted on social media.'],['♻️','same one everywhere','One leak would unlock all your accounts.'],['📝','sticky note on screen','Anyone nearby can read it.']]},
+ {id:'t2c1',tr:'t2',name:'Robot Pet Trainer',ic:'🤖',head:'TEACH THE ROBOT',good:true,intro:'Your robot pet wants to learn what a CAT is. Catch good, correctly labelled cat examples. Let the wrong or messy ones fall!',goal:'Catch 15 good cat examples',tip:'Check the label on every picture. A dog labelled "cat" teaches the robot the wrong thing.',n:15,
+  learn:['Machine learning means learning patterns from many examples.','Every example needs the correct label.','Wrong or messy examples teach the AI wrong lessons.'],
+  ok:[['🐱','cat ✔','A clear example with the right label.'],['🐈','cat, walking ✔','More examples = a smarter robot.'],['😺','cat, close-up ✔','Different views help it learn the pattern.'],['🐈‍⬛','black cat ✔','Variety: cats come in many colours.'],['😸','happy cat ✔','Different moods and faces help too.'],['😼','cat at night ✔','Different lighting makes the robot stronger.']],
+  no:[['🐶','dog labelled "cat"','A wrong label teaches the wrong lesson.'],['🌫️','blurry photo','Blurry data confuses the model.'],['❓','no label','Without a label the robot cannot learn from it.'],['🦊','fox labelled "cat"','Mislabelled data causes AI mistakes.'],['🧸','toy labelled "cat"','Now the robot thinks toys are cats!'],['🐯','tiger labelled "cat"','Close, but wrong labels still mislead.']]},
+ {id:'t3c2',tr:'t3',name:'Prompt Chef',ic:'🍳',head:'COOK A GREAT PROMPT',good:true,intro:'You are a Prompt Chef! Catch the ingredients of a great prompt: role, goal, audience, format and context. Let the vague, rude or risky ones fall.',goal:'Catch 15 prompt ingredients',tip:'A great prompt says WHO the AI should be, WHAT you want, for WHOM, and in WHAT format.',n:15,
+  learn:['Good prompts have a goal, an audience, context and a format.','Vague prompts get vague answers.','Never put passwords or private info in a prompt.'],
+  ok:[['🎭','Role: act as a tutor','Giving AI a role shapes its answer.'],['🎯','Goal: explain gravity','A clear goal gets a clear answer.'],['👦','For a 12-year-old','Saying who it is for sets the level.'],['📋','Format: 5 bullet points','Asking for a format keeps answers neat.'],['📏','Under 100 words','Limits stop long rambling answers.'],['🧾','Context: exam tomorrow','Context helps AI give useful help.'],['💡','Show an example','Examples show the AI what you want.']],
+  no:[['🤷','"do the thing"','Vague prompts get vague answers.'],['🌀','"tell me everything"','Too broad, so the answer is shallow.'],['🔑','my password','Never put secrets in a prompt.'],['😡','"you stupid bot"','Being rude does not help. Be clear instead.'],['❔','"stuff about science"','No goal, no audience, no format.']]}];
+let st,OK,NO,items=[],px=0,tx=0,sp=0,T=0,face=1,mv=false;
+function start(s,endless){st=s;OK=M.items(s.ok,true);NO=M.items(s.no,false);items=[];px=tx=A.W/2;sp=.8;T=0;M.reset(s,endless,{goal:s.n,time:80});
+ A.toastTip('Move left and right. Catch the <b>good</b> ones only!',3000);}
+A.onDown=x=>{tx=x;};A.onMove=x=>{tx=x;};
+function update(dt){if(!M.tick(dt))return;T+=dt;const W=A.W,H=A.H,k=A.keys;
+ if(k.arrowleft||k.a)tx=px-500*dt*2;if(k.arrowright||k.d)tx=px+500*dt*2;tx=clamp(tx,40,W-40);
+ const ox=px;px+=(tx-px)*Math.min(1,dt*12);mv=Math.abs(px-ox)>1;if(Math.abs(px-ox)>.5)face=px>ox?1:-1;
+ sp-=dt;if(sp<=0){const good=Math.random()<.58,it=Object.assign({},pick(good?OK:NO));it.x=rnd(60,W-60);it.y=-50;it.vy=rnd(105,150)*M.speed()*(1+T/140)*S.diff;it.ph=rnd(0,6);items.push(it);sp=rnd(.7,1.1)/((1+T/120)*S.diff);}
+ const cy=H-120;
+ for(let i=items.length-1;i>=0;i--){const it=items[i];it.y+=it.vy*dt;it.x+=Math.sin(T*2+it.ph)*20*dt;
+  if(it.y>cy-30&&it.y<cy+40&&Math.abs(it.x-px)<62){items.splice(i,1);if(it.good)M.good(it.x,it.y,it);else M.bad(it.x,it.y,it.why,it.l);continue;}
+  if(it.y>H+60)items.splice(i,1);}}
+function draw(g){if(!st){M.veil(g,.4);return;}const W=A.W,H=A.H;M.veil(g,.3);
+ const gr=g.createLinearGradient(0,H-90,0,H);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,.6)');g.fillStyle=gr;g.fillRect(0,H-90,W,90);
+ g.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--acc')||'#2f8bff';g.globalAlpha=.6;g.lineWidth=2;g.beginPath();g.moveTo(0,H-28);g.lineTo(W,H-28);g.stroke();g.globalAlpha=1;
+ for(const it of items)M.drawItem(g,it.x,it.y,it,1,Math.sin(T*2+it.ph)*.12);
+ // catch net above the hero
+ const cy=H-120;g.save();g.shadowColor='#7dd3ff';g.shadowBlur=18;g.strokeStyle='rgba(125,211,255,.9)';g.lineWidth=4;g.beginPath();g.ellipse(px,cy+10,56,14,0,0,7);g.stroke();
+ g.fillStyle='rgba(125,211,255,.12)';g.fill();g.restore();
+ M.hero(px,H-40,1.25,T,{run:mv,flip:face<0,aim:true});}
+M.run({id:'hc',title:'HERO<br>CATCH',tag:'Catch the good stuff. Let the bad stuff fall.',music:'chill',stages:STAGES,
+ how:'<b>Drag</b> or move your mouse left and right (or use ◀ ▶ / A D keys). Catch the <b>good</b> things in your net. Let the <b>bad</b> ones fall. Catching a bad one costs a ❤️.',start,update,draw});
+})();
+</script></body></html>
