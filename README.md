@@ -1,5 +1,7 @@
 # GamingHero
 
+
+
 **AI gives answers. GamingHero builds understanding.**
 
 > **Note for the AppQuest 2.0 jury:** this public repository is a **jury copy** of GamingHero. It contains the same code that runs the live app at https://gamingheros.vercel.app, with all keys, passwords and private settings removed. Our main development repository is private, because it is connected to the live Vercel deployment and its production settings.
