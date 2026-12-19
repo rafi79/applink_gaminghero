@@ -1,0 +1,8 @@
+GamingHero: story-game character and background credits
+=========================================================
+The 2D characters, enemies and parallax layers in assets/story/ come from free
+game-asset websites (CraftPix.net free assets and itch.io creators such as ansimuz),
+used under their free / CC0 / CC BY licences. The GamingHero team recoloured,
+resized, cut and re-animated them. Exact pack names will be added here as they are
+confirmed. If you are a creator and see your work here, please open an issue so we
+can credit you correctly.

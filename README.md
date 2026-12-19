@@ -2,6 +2,8 @@
 
 **AI gives answers. GamingHero builds understanding.**
 
+> **Note for the AppQuest 2.0 jury:** this public repository is a **jury copy** of GamingHero. It contains the same code that runs the live app at https://gamingheros.vercel.app, with all keys, passwords and private settings removed. Our main development repository is private, because it is connected to the live Vercel deployment and its production settings.
+
 GamingHero is a game-based learning web app. People now ask AI for answers and copy them without understanding. In GamingHero you cannot copy the answer: you have to **play, decide and think**. Short games, a 3D adventure and an AI coach named Aria teach four everyday skills:
 
 | Plain name | Topic |
@@ -122,7 +124,10 @@ npm run build:kb     # rebuilds the Aria knowledge base
 
 ## Credits
 
+- Hosting and services: Vercel, Supabase, Fixie (static IP for Applink calls).
 - 3D: [three.js](https://threejs.org) (MIT licence, see `vendor/three-LICENSE.txt`).
 - Fonts: Russo One, Chakra Petch, Orbitron, Rajdhani (SIL Open Font Licence).
 - Earth textures in the intro: NASA imagery (public domain). Other asset credits are in the `CREDITS.txt` files inside `assets/`.
-- All characters, creatures, names and game designs are original. An AI coding assistant (Claude) helped write and test code and content.
+- 2D game characters, enemies and many backgrounds: free game-asset packs from CraftPix.net and itch.io creators (ansimuz, Anokolisa, Neeka, PixelFranek and others), used under their free / CC0 / CC BY licences and modified by the team (recoloured, resized, cut, re-animated). See the `CREDITS.txt` files in `assets/`.
+- Hero characters and Aria coach art: made with Figma AI image generation.
+- Original: ByteBeasts 3D creatures (modelled in code), game designs, lessons, quizzes, stories and music. An AI coding assistant (Claude) helped write and test code and content.
